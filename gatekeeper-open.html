@@ -1573,7 +1573,8 @@ $('stage').addEventListener('pointerup', (e) => { if (sx == null) return; const 
   if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) decide(dx > 0 ? 'allow' : 'block'); else if (dy > 40 && Math.abs(dy) > Math.abs(dx)) decide('rebuild'); });
 let padPrev = {};
 function pollPad() {
-  const pads = navigator.getGamepads ? navigator.getGamepads() : []; const p = pads && [...pads].find(Boolean); if (!p) return;
+  let pads = []; try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch { /* blocked by a permissions policy */ }
+  const p = pads && [...pads].find(Boolean); if (!p) return;
   const now = { l: p.buttons[14]?.pressed || p.axes[0] < -.6, r: p.buttons[15]?.pressed || p.axes[0] > .6, d: p.buttons[13]?.pressed || p.axes[1] > .6, u: p.buttons[12]?.pressed || p.axes[1] < -.6, a: p.buttons[0]?.pressed, start: p.buttons[9]?.pressed };
   if (now.l && !padPrev.l) decide('block'); if (now.r && !padPrev.r) decide('allow'); if (now.d && !padPrev.d) decide('rebuild'); if (now.u && !padPrev.u) slow();
   if (now.a && !padPrev.a && !$('screen').hidden && !(booth && cardKind === 'title')) ($('card').querySelector('.cta') || $('card').querySelector('button'))?.click();

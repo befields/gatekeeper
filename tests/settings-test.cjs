@@ -77,6 +77,14 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
   await digits('1234'); await clickText('Remove the PIN'); await wait(100);
   check(await ev(() => !store.staffPin && !JSON.parse(localStorage.getItem('gatekeeper-proto')).staffPin), 'staff can remove the PIN');
 
+  // ---- Gamepads blocked by a permissions policy (an embed without allow="gamepad"): no errors, the game keeps running ----
+  const gp = await b.newPage(); const gpErrs = []; gp.on('pageerror', (e) => gpErrs.push(String(e)));
+  await gp.evaluateOnNewDocument(() => { navigator.getGamepads = () => { throw new DOMException("Failed to execute 'getGamepads' on 'Navigator': Access to the feature \"gamepad\" is disallowed by permissions policy.", 'SecurityError'); }; });
+  await gp.goto(file + '?booth=off'); await wait(600);
+  const t0 = await gp.evaluate(() => last); await wait(300); const t1 = await gp.evaluate(() => last);
+  check(!gpErrs.length && t1 > t0, `with gamepads blocked by a permissions policy the frame loop keeps running with no page errors${gpErrs.length ? ': ' + gpErrs[0] : ''}`);
+  await gp.close();
+
   await b.close();
   check(!errs.length, `no page errors${errs.length ? ': ' + errs.join(' | ') : ''}`);
   console.log(fails.length ? `\n${fails.length} failed` : '\nall settings checks passed');
