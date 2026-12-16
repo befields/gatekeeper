@@ -13,6 +13,7 @@
     "test:booth": "node tests/run-all.cjs booth",
     "test:settings": "node tests/run-all.cjs settings",
     "test:cases": "node tests/run-all.cjs cases",
+    "test:learning": "node tests/run-all.cjs learning",
     "test:qr": "node tests/run-all.cjs qr"
   },
   "devDependencies": {

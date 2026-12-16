@@ -59,18 +59,19 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
 
   // the practice crate keeps its colours; after it, the scanner is neutral
   await p.waitForFunction(() => { const c = current(); return c && atScanner(c) && c.coach; }, { timeout: 20000 });
-  check(await ev(() => !!document.querySelector('#irow .tag.good, #irow .tag.bad, #irow .tag.fix')), 'the practice crate shows colour hints');
+  check(await ev(() => { const c = current(); c.signed = false; lastInspect = ''; inspectPanel(); const r = !!document.querySelector('#irow .tag.risk') && !document.querySelector('#irow .tag.good, #irow .tag.bad, #irow .tag.fix'); c.signed = true; lastInspect = ''; inspectPanel(); return r; }), 'the practice crate marks a risky reading, without the button colours');
   for (let i = 0; i < 400; i++) { const st = await ev(() => { const c = current(); if (c && atScanner(c)) { if (c.coach) { decide(needed(c)); return 'coach'; } return 'real'; } return 'wait'; }); if (st === 'real') break; await wait(60); }
   await wait(80);
-  check(await ev(() => document.querySelectorAll('#irow .tag.n').length > 0 && !document.querySelector('#irow .tag.good, #irow .tag.bad, #irow .tag.fix')), 'after practice the scanner readings are neutral: you read the evidence');
-  await ev(() => { store.hints = true; lastInspect = ''; }); await wait(120);
-  check(await ev(() => !!document.querySelector('#irow .tag.good, #irow .tag.bad, #irow .tag.fix') && !document.querySelector('#irow .tag.n')), 'with Colour hints on, the readings are coloured again');
+  check(await ev(() => document.querySelectorAll('#irow .tag.n').length > 0 && !document.querySelector('#irow .tag.good, #irow .tag.bad, #irow .tag.fix, #irow .tag.risk')), 'after practice the scanner readings are neutral: you read the evidence');
+  await ev(() => { store.hints = true; const c = current(); c.signed = false; lastInspect = ''; }); await wait(120);
+  check(await ev(() => !!document.querySelector('#irow .tag.risk') && !document.querySelector('#irow .tag.good, #irow .tag.bad, #irow .tag.fix')), 'with Colour hints on, a risky reading is marked as a risk, never with a button colour');
   await ev(() => { store.hints = false; lastInspect = ''; });
 
   // a breach says what happened and why
-  const breach = await ev(() => { const c = current(); c.signed = false; decide('allow'); return { toast: document.getElementById('toast').textContent, last: S.lastMsg }; });
-  check(/^Breach: the unsigned image had been swapped/.test(breach.toast) && /Why it was risky: it isn’t signed/.test(breach.toast), `a breach says what happened and why: ${JSON.stringify(breach.toast)}`);
-  check(/You should have stopped it/.test(breach.last), 'the results remember the breach and its reason');
+  const breach = await ev(() => { const c = current(); c.signed = false; decide('allow'); return { card: document.getElementById('card').innerText, mode: S.mode, last: S.lastMsg }; });
+  check(breach.mode === 'why' && /Breach/i.test(breach.card) && /The unsigned image had been swapped/.test(breach.card) && /Why it was risky: it isn’t signed/.test(breach.card), `a breach pauses the belt and says what happened and why: ${JSON.stringify(breach.card)}`);
+  check(/^Breach: .*Why it was risky/.test(breach.last), 'the results remember the breach and its reason');
+  await ev(() => whyDone());
   await p.screenshot({ path: `${out}/case-breach-1366.png` });
 
   // ---- level 1-2: a case update, and a rebuild shows what it does ----
@@ -97,6 +98,11 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
   await clickText('Next question'); await wait(120);
   const right = await ev(() => { const q = S.rv.qs[1]; document.querySelectorAll('.quiz button')[q.opts.findIndex((o) => o.ok)].click(); return { score: S.score, why: document.querySelector('.qwhy')?.textContent }; });
   check(right.score === 1100 && /^Right\. \+100/.test(right.why), `a right answer is worth 100 points (${right.score})`);
+  await clickText('Next question'); await wait(120);
+  const again = await ev(() => ({ t: document.getElementById('card').innerText, q: S.rv.qs[2].q === S.rv.qs[0].q }));
+  check(/second try/i.test(again.t) && again.q, 'the missed question comes back for a second try at the end of the review');
+  const r2 = await ev(() => { const q = S.rv.qs[2]; document.querySelectorAll('.quiz button')[q.opts.findIndex((o) => o.ok)].click(); return S.score; });
+  check(r2 === 1150, `a right second try is worth 50 (${r2})`);
   await clickText('Continue'); await wait(200);
   t = await card();
   check(/case review 1 of 2/.test(t) && (await ev(() => !!document.querySelector('.perk'))), 'then the level card shows the review result and the upgrades');
@@ -111,7 +117,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
   check(await ev(() => !S.rv && !!document.querySelector('.perk')), 'with the review off, the level card comes straight away');
 
   // booth mode: quick run, colour hints on, no review
-  check(await ev(() => { const was = booth; booth = true; const r = hintsOn() && !reviewOn(); booth = was; return r; }), 'booth mode keeps colour hints and skips the review');
+  check(await ev(() => { const was = booth; booth = true; const r = !hintsOn() && reviewOn(); booth = was; return r; }), 'booth mode reads neutral evidence too, and keeps a check question');
 
   // the end of a world reports the review total
   await ev(() => { store.review = true; newGame(false, WORLDS[0].levels, 0); S.level = 3; S.quizAsked = 8; S.quizRight = 7; S.mode = 'play'; endGame(true); }); await wait(200);
