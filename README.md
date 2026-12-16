@@ -148,7 +148,7 @@ node tests/run-all.cjs booth qr   # any groups by name
 
 They need Node.js 22+, Google Chrome at `/usr/bin/google-chrome` (set `CHROME_PATH` for another location) and, for the `qr` group, `qrencode` (Fedora: `dnf install qrencode`). `GK_FILE=/path/to/gatekeeper.html` tests another copy of the game. Screenshots go to `shots/`, which git ignores.
 
-CI runs everything on every pull request and every push to main, on GitHub-hosted runners: it rebuilds the general edition and checks the committed `gatekeeper-open.html` matches, runs every test group above in headless Chrome (one job per group), and runs the security scans (CodeQL, dependency review, `npm audit`, a gitleaks secret scan and an OWASP ZAP baseline scan of the game). See [`SECURITY.md`](SECURITY.md) to report a problem.
+CI runs everything on every pull request and every push to main, on GitHub-hosted runners: it rebuilds the general edition and checks the committed `gatekeeper-open.html` matches, runs every test group above in headless Chrome (one job per group), and runs the security scans (CodeQL, dependency review and a gitleaks secret scan; an OWASP ZAP baseline scan of the game runs on pushes to main and weekly). See [`SECURITY.md`](SECURITY.md) to report a problem.
 
 ## How it's made
 
