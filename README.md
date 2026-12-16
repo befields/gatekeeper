@@ -1,12 +1,39 @@
+<div align="center">
+
+<img src="docs/screenshots/dock.webp" alt="Gatekeeper at the dock: a pixel-art robot in a hard hat stands at the scanner on a rainy harbour at night while container crates roll past, and a coach line says the unsigned crate must be blocked" width="720">
+
 # Gatekeeper
+
+**Guard the gate to the cluster. Let each container image through, send it back to be fixed, or block it before it reaches production.**
+
+[![Play in your browser](https://img.shields.io/badge/play-in_your_browser-ee0000)](https://befields.github.io/arcade-remix/#play=gatekeeper)
+[![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
+[![One HTML file](https://img.shields.io/badge/one-HTML_file-555)](gatekeeper.html)
+[![Works offline](https://img.shields.io/badge/works-offline-2e7d32)](#-run-it-build-it-test-it)
+
+### [▶ Play now](https://befields.github.io/arcade-remix/#play=gatekeeper)
+
+</div>
+
+## What it is
 
 A Red Hat arcade game about the container supply chain. You guard the gate to a mission's OpenShift cluster. Container images roll in as crates at the dock, rail cars in the yard, parts in the foundry and supplies at an air-gapped outpost, and then run as pods on the night shift. At the scanner you decide whether to **let each one through**, **send it back to be fixed**, or **block** it.
 
-One HTML file, fully offline: open `gatekeeper.html` in Chrome, Firefox, Edge or Safari. No install, no network, no account.
+One HTML file, fully offline: open `gatekeeper.html` in Chrome, Firefox, Edge or Safari. No install, no network, no account. A run takes 3 to 10 minutes, for one player, with keyboard, touch or a gamepad.
 
-![Gatekeeper icon](icon/gatekeeper-512.png)
+## What you'll learn
 
-## How to play
+- **Image signing:** why an unsigned image, or one from a lookalike registry, never gets in.
+- **CVEs:** a critical CVE (CVSS 9.0+) goes back to be rebuilt, and one with no fix yet is blocked.
+- **Root and privileged containers:** least privilege at the deploy gate.
+- **Manifest hygiene:** no `:latest` tags, no secrets in environment variables.
+- **Provenance and SBOMs:** who built the image and what's inside it.
+- **Mirrored registries:** getting images across an air gap to an edge site.
+- **Runtime policies:** spotting netcat, crypto miners and unexpected shells in running pods.
+
+Every fact the game states is listed in [`docs/facts.md`](docs/facts.md) with the page it was checked against.
+
+## 🎮 How to play
 
 | Move | Keys | Touch | When |
 | --- | --- | --- | --- |
@@ -20,6 +47,8 @@ One HTML file, fully offline: open `gatekeeper.html` in Chrome, Firefox, Edge or
 - Tab stays inside whatever card is open, so keyboard and screen-reader users never land behind it.
 - A gamepad's d-pad works too.
 
+**The goal:** the first crate of each new rule is a coached practice crate. Between levels you pick one of three upgrades. Let a risky crate through and you lose a shield. Lose all three and the city is breached.
+
 ### Worlds
 
 **Start** opens the world map. Each world is one stop on an image's way to the cluster, with its own scene, cargo, music and rules: three levels and a boss (*Inspection Day*: every rule so far, faster, with more crates that break two rules). Clearing a world unlocks the next one. The map shows your best stars for every level and your best score for every world.
@@ -32,11 +61,27 @@ One HTML file, fully offline: open `gatekeeper.html` in Chrome, Firefox, Edge or
 | 4. The Outpost (edge and air gap) | A snowy edge site with an aurora at night, a radar dome and a landing pad; rugged cases, strapped pallets and air-drop pods; a supply drone carries images across the gap, and the robot wears a knit hat | *Across the gap*, *Patch on the far side*, *Small site, big blast radius*, boss | Not mirrored (Next trip), critical CVE (Next trip), privileged (Block); each level has a **trip budget** (3 to 5): when it runs out, hold what still needs a trip with Block, and every unused trip is a 100-point bonus; the boss mixes in runs as root |
 | 5. Night Shift (runtime) | The city at night (dusk in light mode) with searchlights and neon; pods ride a skyway as capsule cars and the robot wears a headlamp; the readout shows what each pod is running | *Watch what runs*, *Hands off the pods*, *Signs of a break-in*, boss (*Inspection Night*) | Netcat running, crypto miner, Java started a shell, package manager ran (Kill pod), exec into pod (Block: deny the request) |
 
-The first crate of each new rule is a coached practice crate. Between levels you pick one of three upgrades. Let a risky crate through and you lose a shield. Lose all three and the city is breached.
-
 ### Leaderboard
 
 Scores are saved on the device (the top 10 for each world, in the browser's local storage), each with a name or nickname. The leaderboard has a tab for each world. **Export scores** saves them as JSON, so they can be uploaded to an online board later. Nothing is sent anywhere.
+
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/rail-yard.webp" alt="World 2, the Rail Yard boss: rail cars carry manifest badges on clipboards, and the scanner reads signed, runAsNonRoot true, privileged false, a pinned image tag and a secret taken from a Secret, with Block, Fix and Allow buttons below"><br><sub>The Rail Yard: read the manifest, then Block, Fix or Allow</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/outpost.webp" alt="World 4, the Outpost boss on a phone-shaped screen: a snowy edge site under an aurora, a supply drone overhead, two trips left and a Next trip button"><br><sub>The Outpost: spend your supply trips wisely</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/night-shift.webp" alt="World 5, the Night Shift boss on a phone-shaped screen: pods ride a skyway as capsule cars and the scanner shows a pod running node server.js, with a Kill pod button"><br><sub>Night Shift: watch what each pod runs</sub></td>
+  </tr>
+</table>
+
+## Two editions
+
+- `gatekeeper.html` is the Red Hat edition, with the official Red Hat and product logos.
+- `gatekeeper-open.html` is the general edition: the same game and facts, with no logos. Characters keep their red hats.
+- Edit only `gatekeeper.html`, then run `npm run brand` to rebuild the general edition. Tests take `GK_FILE=gatekeeper-open.html` to run against it.
+
+The screenshots above are from the general edition.
 
 ## Booth mode
 
@@ -58,7 +103,18 @@ google-chrome --kiosk --app="file://$HOME/Games/Gatekeeper/gatekeeper.html?booth
 
 On Linux, `tools/install-linux.sh` adds a **Gatekeeper Booth** launcher entry that does exactly that. Leave kiosk mode with Alt+F4.
 
-## Install on Linux (app launcher)
+## 🛠 Run it, build it, test it
+
+**Play:** open `gatekeeper.html` (or `gatekeeper-open.html`) in a browser. That's all: no server, no build step.
+
+**Rebuild the general edition** after editing `gatekeeper.html`:
+
+```bash
+npm run brand          # writes gatekeeper-open.html
+npm run brand:check    # says if gatekeeper-open.html is out of date
+```
+
+### Install on Linux (app launcher)
 
 ```bash
 tools/install-linux.sh
@@ -66,7 +122,7 @@ tools/install-linux.sh
 
 This copies the game to `~/Games/Gatekeeper`, installs the icon, and adds two launcher entries: **Gatekeeper**, which opens in its own Chrome app window, and **Gatekeeper Booth**, which opens booth mode full screen in kiosk mode.
 
-## Tests
+### Tests
 
 The tests drive the game in headless Chrome, one group per process, two groups at a time (`GK_JOBS=3` for more), so no single run takes more than a few minutes.
 
@@ -88,13 +144,11 @@ node tests/run-all.cjs booth qr   # any groups by name
 
 They need Node.js 22+, Google Chrome at `/usr/bin/google-chrome` (set `CHROME_PATH` for another location) and, for the `qr` group, `qrencode` (Fedora: `dnf install qrencode`). `GK_FILE=/path/to/gatekeeper.html` tests another copy of the game. Screenshots go to `shots/`, which git ignores.
 
-## Two editions
+## How it's made
 
-- `gatekeeper.html` is the Red Hat edition, with the official Red Hat and product logos.
-- `gatekeeper-open.html` is the general edition: the same game and facts, with no logos. Characters keep their red hats.
-- Edit only `gatekeeper.html`, then run `npm run brand` to rebuild the general edition. Tests take `GK_FILE=gatekeeper-open.html` to run against it.
+The whole game is one HTML file: a pixel scene drawn on a canvas, the UI, original chiptune music played with WebAudio, and the fonts and logos embedded as `data:` URLs. There are no runtime dependencies and no network calls; the only dev dependency is `puppeteer-core`, for the tests. Security notes are in [`docs/security.md`](docs/security.md).
 
-## What's in the repo
+### What's in the repo
 
 | Path | What |
 | --- | --- |
@@ -106,11 +160,11 @@ They need Node.js 22+, Google Chrome at `/usr/bin/google-chrome` (set `CHROME_PA
 | `tools/install-linux.sh` | Launcher install for Linux |
 | `docs/facts.md` | Every fact the game states, with the page it was checked against |
 | `docs/security.md` | Security notes |
+| `docs/screenshots/` | The screenshots in this README |
 | `NOTICE.md`, `licenses/` | Red Hat fonts and logos: where they come from and their terms |
 
-## Standards it keeps
+### Standards it keeps
 
-It keeps these standards:
 - one offline file;
 - dark by default, a true light mode;
 - Pause motion and `prefers-reduced-motion` respected;
@@ -120,6 +174,28 @@ It keeps these standards:
 - official Red Hat brand assets, unchanged;
 - every claim checked against the official docs.
 
+## 🤝 Contribute
+
+Pull requests are welcome; small ones with one idea each are easiest to review. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) first for the house rules (one offline file, every fact checked against the official docs, original work only, both editions kept working).
+
+**Help wanted:**
+
+- New cargo shapes and scenes
+- More rule levels for a world
+- Fact cards for more Red Hat products
+- Translations
+
+**Found a bug or a wrong fact?** [Open an issue](https://github.com/befields/gatekeeper/issues) with the browser, the screen size, the world and level, and what you expected to happen. For a fact, include the documentation page that says otherwise.
+
+## Part of the Red Hat Arcade Remix
+
+Gatekeeper is one of the games in the [Red Hat Arcade Remix](https://befields.github.io/arcade-remix/), a collection of small open source games about Red Hat and open source technology that you can play in the browser. The arcade's source is at [github.com/befields/arcade-remix](https://github.com/befields/arcade-remix).
+
 ## Licence
 
-Apache License 2.0 for the code and original content (see `LICENSE`); the exceptions are listed in `NOTICE.md`. To help, see `CONTRIBUTING.md`.
+Apache License 2.0 for the code and original content (see `LICENSE`); the exceptions are listed in `NOTICE.md`. These are not covered by it and keep their own terms:
+
+- the official Red Hat and Red Hat product logos (Red Hat trademarks);
+- the Red Hat Display and Red Hat Text fonts (SIL Open Font License 1.1, see `licenses/`).
+
+The game code, the pixel art (scene, robot, badges, icon) and the music are original work made for this game. To help, see `CONTRIBUTING.md`.
