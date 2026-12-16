@@ -27,13 +27,17 @@ One HTML file, fully offline: open `gatekeeper.html` in Chrome, Firefox, Edge or
 
 ## What you'll learn
 
-- **Image signing:** why an unsigned image, or one from a lookalike registry, never gets in.
-- **CVEs:** a critical CVE (CVSS 9.0+) goes back to be rebuilt, and one with no fix yet is blocked.
-- **Root and privileged containers:** least privilege at the deploy gate.
-- **Manifest hygiene:** no `:latest` tags, no secrets in environment variables.
-- **Provenance and SBOMs:** who built the image and what's inside it.
-- **Mirrored registries:** getting images across an air gap to an edge site.
-- **Runtime policies:** spotting netcat, crypto miners and unexpected shells in running pods.
+After a run you can decide whether a container image may run, and say why. The game shows these objectives on the title screen and on every level card:
+
+| World | You'll learn to… |
+| --- | --- |
+| 1. The Dock | tell a signed image from an unsigned one, and say what a signature proves · read a CVSS score: 9.0 and up is critical, and a fix means rebuild · spot a registry name that is one letter off |
+| 2. The Rail Yard | read a manifest: runAsUser 0 and privileged: true never run · say why :latest and plain-text secrets get fixed, not blocked · explain least privilege at the deploy gate |
+| 3. The Foundry | tell a signature (who signed it) from provenance (how and where it was built) · say what an SBOM is for · decide when a rebuild helps: a fix exists, or it doesn't |
+| 4. The Outpost | explain how an air-gapped cluster gets images: its mirror registry · spend a few supply trips on what matters · know which risks no trip can fix |
+| 5. Night Shift | recognise processes that should never run in a container · choose between killing a pod and denying a request · say what runtime enforcement does |
+
+A signature proves who signed an image and that it hasn't changed since; it doesn't say how or where the image was built (that's provenance), or what's inside (that's the scan and the SBOM). The game is built so you can only win by knowing this: the screen shows the evidence and the policy, never which button to press.
 
 Every fact the game states is listed in [`docs/facts.md`](docs/facts.md) with the page it was checked against.
 
@@ -41,9 +45,9 @@ Every fact the game states is listed in [`docs/facts.md`](docs/facts.md) with th
 
 | Move | Keys | Touch | When |
 | --- | --- | --- | --- |
-| Allow → | → or D | Allow button, swipe right | The image is clean: ship it to the city |
-| ↓ Rebuild / ↓ Fix | ↓ | Middle button, swipe down | Fixable. At the dock: a critical CVE (CVSS 9.0+) goes back to be rebuilt. In the rail yard: a `:latest` tag or a secret in an environment variable goes back to have its manifest fixed. In the foundry: no SBOM goes back to be rebuilt in the pipeline. At the outpost (**↓ Next trip**): an image that isn't mirrored, or a fixable CVE, rides the next supply trip, and you only get a few. On the night shift (**↓ Kill pod**): a pod running netcat, a crypto miner, a shell started by Java or the package manager is shut down and a healthy copy replaces it |
-| ← Block | ← or A | Block button, swipe left | Unsigned, from a lookalike registry, runs as root, privileged, from an unknown builder, a critical CVE with no fix yet, or a request to exec into a pod (Block denies it). At the outpost with no trips left, anything that still needs a trip is held with Block. Blocking wins if a crate breaks two rules |
+| Allow → | → or D | Allow button, swipe right | It meets every policy: ship it |
+| ↓ Rebuild / ↓ Fix | ↓ | Middle button, swipe down | It breaks a policy, and fixing it makes it safe: a rebuild at the dock and the foundry, a manifest fix in the rail yard, a supply trip at the outpost (**↓ Next trip**, only a few per level), a fresh pod on the night shift (**↓ Kill pod**) |
+| ← Block | ← or A | Block button, swipe left | It breaks a policy, and nothing here can make it safe; on the night shift, Block denies a request. If an image breaks two policies and one can't be fixed, blocking wins |
 | Slow time | ↑ | Slow button | Once per level (more with an upgrade) |
 
 - **Esc** (or ☰, or a gamepad's Start): pause menu, or quit from any screen.
@@ -51,7 +55,9 @@ Every fact the game states is listed in [`docs/facts.md`](docs/facts.md) with th
 - Tab stays inside whatever card is open, so keyboard and screen-reader users never land behind it.
 - A gamepad's d-pad works too.
 
-**The goal:** the first crate of each new rule is a coached practice crate. Between levels you pick one of three upgrades. Let a risky crate through and you lose a shield. Lose all three and the city is breached.
+In the game the bottom of the screen shows your **policy** (for example "Only signed images run"), not which button each reading needs: knowing that is the game.
+
+**The goal:** the first crate of each new rule is a practice crate. It asks "What would you do?"; a wrong try says why and asks again, and a second wrong try shows the answer. After it, a wrong call pauses the belt on a card that says what happened, why, and the right call, and stays until you press **Got it**. Each crate you get wrong comes back later in the same level for a second try. Some crates mislead on first reading: a CVE scored 8.9 (high, not critical), one scored exactly 9.0, a registry name one letter off, or an image signed with a team key but built on a laptop. The better your streak, the more of them turn up. Between levels you pick one of three upgrades. Let a risky crate through and you lose a shield. Lose all three and the city is breached.
 
 ### Worlds
 
@@ -67,11 +73,13 @@ Every fact the game states is listed in [`docs/facts.md`](docs/facts.md) with th
 
 ### Case files: learn why, not just which button
 
-Outside booth mode, each world opens with a **case file**: a short message from a made-up mission team (who it's from, what happened, your orders), and each later level adds a one-line **case update**. After the practice crate, the scanner readings are **neutral**: they state the facts (the registry name, the CVE score and whether a fix exists, who built it, what the pod is running) without marking them safe or risky, so you decide from the evidence. Turn **Colour hints** on in Settings if you want them back.
+Outside booth mode, each world opens with a **case file**: a short message from a made-up mission team (who it's from, what happened, your orders), and each later level adds a one-line **case update**. After the practice crate, the scanner readings and the badges over the crates are **neutral**: one colour, plain facts (the registry name, the CVE score and whether a fix exists, who built it, what the pod is running), so you decide from the evidence. A CVE reading shows the score, not the word "critical": you need to know where critical starts. **Colour hints** in Settings marks a risky reading with a dashed ⚠ outline, but never says which button it needs.
 
 When something gets through, the game says **what happened** (for example, the unsigned image had been swapped on the way for one with a backdoor) and **why it was risky**. When you send something back, it says what the fix actually does: a rebuild on the patched base image with a new digest and a fresh signature, a pinned manifest, a Secret instead of plain text, a supply trip into the outpost's mirror registry, or a healthy pod in place of the bad one.
 
-After each level comes a two-question **case review** about the rules you just used, each answer explained, worth 100 points for a right one. The results card shows your review total. Turn it off in Settings. Booth mode keeps the fast, colour-hinted run with no review.
+After each level comes a two-question **case review** about the rules you just used, each answer explained, worth 100 points for a right one; the wrong answers are common misconceptions, not jokes. A question you miss comes back at the end of the review for a second try (50 points). The review counts toward the level's stars. Turn it off in Settings. Booth mode asks one question before the results, about a rule the visitor missed if there was one.
+
+**Every end screen teaches**, whether you win, lose or quit: two or three "You can now…" lines from the rules you played, every call you got wrong with the right call and why (and whether you got it on the second try), any missed review question with its answer, the next step (the next world, or Signed & Sealed in the arcade for how signing and verification work), and the docs.
 
 ### Leaderboard
 
@@ -101,7 +109,7 @@ For a conference screen that runs all day with nobody looking after it. Open the
 
 - **Attract screen:** "Tap or press any key to play", swapping with today's top 10 every 12 seconds while the demo crates roll behind it.
 - **Resets itself:** after 45 seconds with no input on any screen, a "Still there?" countdown appears; after 10 more seconds it goes back to the attract screen.
-- **Short and coached:** a fixed mix of four short levels with no map: World 1's *Signed or not?* (5 crates) and *Patch, don't panic* (6), the rail yard's *Least privilege* (6 cars) and the foundry's *Who built this?* (6), about three minutes. Every player gets the practice crates, because every visitor is new.
+- **Short and coached:** a fixed mix of four short levels with no map: World 1's *Signed or not?* (5 crates) and *Patch, don't panic* (6), the rail yard's *Least privilege* (6 cars) and the foundry's *Who built this?* (6), about three minutes. Every player gets the practice crates, because every visitor is new. The lesson stays: neutral readings, the why card on every mistake, a CVE near the critical line in level 2 and a signed laptop build in level 4, one check question before the results, and the teaching end screen.
 - **Today's board:** names go on a board for today only. The on-screen keyboard works without a physical keyboard, and the name box never shows the previous player's name. Booth scores are kept apart from the home leaderboard.
 - **Locked down:** visitors can't change the theme, sound, music or motion (L, M, O and those buttons are off). The fact cards name their doc page instead of linking to it, so nobody browses the web on the booth screen, and each one shows a **QR code** so visitors can open the page on their own phone. The codes are made in the game itself (no network), and the tests check every one against `qrencode`.
 - **Booth sized:** bigger buttons and text, and quieter music, off by default.
@@ -145,13 +153,14 @@ The tests drive the game in headless Chrome, one group per process, two groups a
 | `worlds` | `tests/worlds-test.cjs` | Worlds 4 and 5: unlocking, the trip budget (refused with no trips, one trip per send, the bonus), the outpost and night buttons, a perfect run through both, the runtime rules, the results facts |
 | `booth` | `tests/booth-test.cjs` | Booth mode as a visitor and as staff: the attract screen, any key to play, the four-level mix, the on-screen keyboard, today's board, QR codes on the fact cards, the idle reset, the locked controls and the staff menu |
 | `settings` | `tests/settings-test.cjs` | The Sound card and its volumes, Tab staying inside an open card, the staff PIN (set, confirm, wrong tries, lockout, re-lock), and a page where a permissions policy blocks gamepads (no errors, the game keeps running) |
-| `cases` | `tests/case-test.cjs` | Case files: every rule has a consequence, a fix step and two review questions; the case file and case updates; neutral readings after the practice crate and colour hints in Settings; what a breach did and why; what a rebuild or a trip does; the case review (right and wrong answers, points, focus, the result on the level card and results card, off in Settings, none in booth mode); phones in dark and light |
+| `cases` | `tests/case-test.cjs` | Case files: every rule has a consequence, a fix step and two review questions; the case file and case updates; neutral readings after the practice crate and colour hints in Settings; what a breach did and why; what a rebuild or a trip does; the case review (right and wrong answers, points, focus, the result on the level card and results card, off in Settings, one question in booth mode); phones in dark and light |
+| `learning` | `tests/learning-test.cjs` | The learning standard: objectives on the title, every level card and in this README; the legend and practice crates never name a button; badge icons in one neutral colour; a bot that follows on-screen prompts can't win any level (while the old colour cues would have); the misleading crates; a wrong practice try explains, the second shows the answer; a mistake holds a why card for over 5 s with the belt stopped; the missed crate comes back in the same level; the review counts toward stars; a loss, a quit and a win each end on a teaching screen; booth keeps the key mistakes, one check and the teaching end screen; phones in dark and light |
 | `qr` | `tests/qr-test.cjs` | The QR encoder matches `qrencode` module for module for every doc link and for every size from version 1 to 10 |
 
 ```bash
 npm ci
 npm test               # every group
-npm run test:worlds    # one group (also test:play, test:sizes, test:booth, test:settings, test:qr)
+npm run test:worlds    # one group (also test:play, test:sizes, test:booth, test:settings, test:qr, test:cases, test:learning)
 node tests/run-all.cjs booth qr   # any groups by name
 ```
 
