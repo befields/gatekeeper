@@ -1,0 +1,30 @@
+# Contributing to Gatekeeper
+
+Thanks for helping. Small pull requests are easiest to review: one idea per pull request.
+
+## Good ways to help
+
+- New cargo shapes and scenes
+- More rule levels for a world
+- Fact cards for more Red Hat products
+- Translations
+
+## Build and test
+
+Open `gatekeeper.html` in a browser to play. `npm ci && npm test` runs the headless tests; see "Tests" in the README.
+
+## Two editions
+
+Edit only `gatekeeper.html`, then run `npm run brand` to rebuild the general edition, `gatekeeper-open.html`. Both editions must keep working: the Red Hat edition shows the official logos, the general one shows none.
+
+## House rules
+
+- One offline file. No network calls, no tracking, no external scripts.
+- Every fact is checked against the official documentation. Add the page you checked to the pull request.
+- Original art, music, levels and ideas only. No characters, art or levels from other games, and nothing generated from someone else's work.
+- Keyboard, touch, light and dark modes, and Pause motion must keep working.
+- Official logos and fonts are used unaltered.
+
+## Licence
+
+By sending a pull request you agree that your contribution is licensed under the Apache License 2.0, the same as the rest of this repository (see `LICENSE`).

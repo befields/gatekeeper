@@ -119,3 +119,7 @@ It keeps these standards:
 - responsive from phone to ultrawide;
 - official Red Hat brand assets, unchanged;
 - every claim checked against the official docs.
+
+## Licence
+
+Apache License 2.0 for the code and original content (see `LICENSE`); the exceptions are listed in `NOTICE.md`. To help, see `CONTRIBUTING.md`.

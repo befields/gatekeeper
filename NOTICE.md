@@ -18,3 +18,9 @@ They are trademarks of Red Hat, Inc., used under Red Hat's brand standards, and 
 ## Everything else
 
 The game code, the pixel art (scene, robot, badges, icon) and the music are original work made for this game.
+
+## Licence
+
+The code, original art, music, sound effects, levels and text in this repository are licensed under the Apache License 2.0 (see `LICENSE`). These are not covered by it and keep their own terms:
+- the official Red Hat and Red Hat product logos (Red Hat trademarks);
+- the Red Hat Display and Red Hat Text fonts (SIL Open Font License 1.1, see `licenses/`).
