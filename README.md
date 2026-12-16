@@ -136,7 +136,7 @@ The tests drive the game in headless Chrome, one group per process, two groups a
 | `sizes-dark`, `sizes-light` | `tests/play-test.cjs shots dark` (or `light`) | Every screen size from 390×844 to 2560×1440: title, map, the dock and the busiest level of every other world, with nothing spilling off the screen and a scanner panel that never grows mid-level |
 | `worlds` | `tests/worlds-test.cjs` | Worlds 4 and 5: unlocking, the trip budget (refused with no trips, one trip per send, the bonus), the outpost and night buttons, a perfect run through both, the runtime rules, the results facts |
 | `booth` | `tests/booth-test.cjs` | Booth mode as a visitor and as staff: the attract screen, any key to play, the four-level mix, the on-screen keyboard, today's board, QR codes on the fact cards, the idle reset, the locked controls and the staff menu |
-| `settings` | `tests/settings-test.cjs` | The Sound card and its volumes, Tab staying inside an open card, and the staff PIN (set, confirm, wrong tries, lockout, re-lock) |
+| `settings` | `tests/settings-test.cjs` | The Sound card and its volumes, Tab staying inside an open card, the staff PIN (set, confirm, wrong tries, lockout, re-lock), and a page where a permissions policy blocks gamepads (no errors, the game keeps running) |
 | `qr` | `tests/qr-test.cjs` | The QR encoder matches `qrencode` module for module for every doc link and for every size from version 1 to 10 |
 
 ```bash
