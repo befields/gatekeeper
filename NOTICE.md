@@ -13,7 +13,7 @@ The game shows official Red Hat logos, unchanged, in the reverse version on dark
 - Red Hat OpenShift;
 - the Red Hat OpenShift Pipelines technology icon.
 
-They are trademarks of Red Hat, Inc., used under Red Hat's brand standards, and aren't covered by any license of this repository.
+They are trademarks of Red Hat, Inc., used under Red Hat's brand standards, and aren't covered by any license of this repository. The general edition, `gatekeeper-open.html`, leaves all of these logos out.
 
 ## Everything else
 

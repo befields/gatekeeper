@@ -88,11 +88,19 @@ node tests/run-all.cjs booth qr   # any groups by name
 
 They need Node.js 22+, Google Chrome at `/usr/bin/google-chrome` (set `CHROME_PATH` for another location) and, for the `qr` group, `qrencode` (Fedora: `dnf install qrencode`). `GK_FILE=/path/to/gatekeeper.html` tests another copy of the game. Screenshots go to `shots/`, which git ignores.
 
+## Two editions
+
+- `gatekeeper.html` is the Red Hat edition, with the official Red Hat and product logos.
+- `gatekeeper-open.html` is the general edition: the same game and facts, with no logos. Characters keep their red hats.
+- Edit only `gatekeeper.html`, then run `npm run brand` to rebuild the general edition. Tests take `GK_FILE=gatekeeper-open.html` to run against it.
+
 ## What's in the repo
 
 | Path | What |
 | --- | --- |
 | `gatekeeper.html` | The whole game: pixel scene on a canvas, UI, original chiptune music (WebAudio), embedded fonts and logos |
+| `gatekeeper-open.html` | The general edition: the same game without the Red Hat and product logos. Built from `gatekeeper.html` by `tools/brand.cjs`; don't edit it by hand |
+| `tools/brand.cjs` | Writes `gatekeeper-open.html` (`npm run brand`); `npm run brand:check` says if it is out of date |
 | `icon/` | The app icon (`gatekeeper.svg`, a 512 px PNG) and `make-icon.py`, which draws it |
 | `tests/` | The headless tests (see Tests) and `run-all.cjs`, which runs them in parallel |
 | `tools/install-linux.sh` | Launcher install for Linux |

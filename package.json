@@ -4,6 +4,8 @@
   "private": true,
   "description": "Gatekeeper: a Red Hat container supply-chain arcade game in one offline HTML file",
   "scripts": {
+    "brand": "node tools/brand.cjs",
+    "brand:check": "node tools/brand.cjs --check",
     "test": "node tests/run-all.cjs",
     "test:play": "node tests/run-all.cjs play",
     "test:sizes": "node tests/run-all.cjs sizes-dark sizes-light",
