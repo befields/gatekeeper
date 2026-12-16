@@ -19,6 +19,10 @@ const themeOnly = process.argv[3]; // with 'shots': 'dark' or 'light' to run hal
   // Start opens the world map; pick a world tile by number
   const startWorld = async (p, i) => { await clickText(p, 'Start'); await wait(200); await p.evaluate((i) => document.querySelectorAll('.world')[i].click(), i); await wait(200); };
   // play one level with the right call every time; returns what it saw
+  // the case review after each level: answer every question right through the buttons
+  const answerReview = async (p) => { for (let k = 0; k < 4; k++) { if (!(await p.evaluate(() => !!S.rv))) break;
+    await p.evaluate(() => { const q = S.rv.qs[S.rv.i]; document.querySelectorAll('.quiz button')[q.opts.findIndex((o) => o.ok)].click(); }); await wait(80);
+    await p.evaluate(() => [...document.querySelectorAll('#card .btns button')].find((x) => /Next question|Continue/.test(x.textContent)).click()); await wait(150); } };
   const playLevel = async (p, seen, shot) => {
     await clickText(p, 'Open the gate');
     for (let i = 0; i < 2000; i++) {
@@ -29,6 +33,7 @@ const themeOnly = process.argv[3]; // with 'shots': 'dark' or 'light' to run hal
       await wait(70);
     }
     await wait(300);
+    await answerReview(p);
     seen.levels.push(await p.evaluate(() => ({ id: L().id, score: S.score, correct: S.correct, decisions: S.decisions, shields: S.shields })));
   };
 

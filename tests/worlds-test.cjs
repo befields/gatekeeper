@@ -17,6 +17,10 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
   await p.goto(file + '?booth=off'); await wait(600);
   const ev = (fn, ...a) => p.evaluate(fn, ...a);
   const clickText = (t) => ev((t) => { const x = [...document.querySelectorAll('#card button')].find((e) => e.textContent.trim() === t); if (!x) throw new Error('no button ' + t); x.click(); }, t);
+  // the case review after each level: answer every question right through the buttons
+  const answerReview = async () => { for (let k = 0; k < 4; k++) { if (!(await ev(() => !!S.rv))) break;
+    await ev(() => { const q = S.rv.qs[S.rv.i]; document.querySelectorAll('.quiz button')[q.opts.findIndex((o) => o.ok)].click(); }); await wait(80);
+    await ev(() => [...document.querySelectorAll('#card .btns button')].find((x) => /Next question|Continue/.test(x.textContent)).click()); await wait(150); } };
   const playLevel = async (seen) => {
     await clickText('Open the gate');
     for (let i = 0; i < 2000; i++) {
@@ -26,6 +30,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
       await wait(70);
     }
     await wait(300);
+    await answerReview();
     seen.levels.push(await ev(() => ({ id: L().id, correct: S.correct, decisions: S.decisions, card: document.getElementById('card').innerText })));
   };
 
