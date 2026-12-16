@@ -29,3 +29,7 @@ At the outpost, the trip budget is a game mechanic: in real life mirroring is pl
 The registries in World 1 (`registry.example.gov` and its lookalikes) and the builders in World 3 (`pipelines.example.gov` and its lookalikes) are made-up names on the reserved `example` domain. The images, CVE scores and city are fictional.
 
 When a product's docs move to a new version, recheck these lines and update the links in `gatekeeper.html` (`const FACT`, `ACS_OPERATING` and `ACS_DEFAULTS`) and in this table.
+
+## Case files and the case review (2026-12-16)
+
+The case files and case updates are fiction: made-up teams at `example.gov`, no real people. The breach consequences describe what could happen in the game's story, not real incidents. Every technical statement in the fix steps and the 32 review questions restates a fact already in the tables above: signatures and Trusted Artifact Signer, lookalike registries and the image configuration, CVSS ranges, the Fixable and Fixed by criteria, provenance and Tekton Chains, SBOMs, security context constraints (non-root user range, no privileged pods), `:latest` tags and secrets in environment variables (ACS default policies and OpenShift Secrets), the mirror registry and disconnected mirroring, the ACS default runtime policy names, runtime enforcement (the pod is shut down and a healthy one created), and the admission controller blocking pod exec. A rebuilt image has a new digest because a digest is computed from the image's content.

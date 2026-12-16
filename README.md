@@ -65,6 +65,14 @@ Every fact the game states is listed in [`docs/facts.md`](docs/facts.md) with th
 | 4. The Outpost (edge and air gap) | A snowy edge site with an aurora at night, a radar dome and a landing pad; rugged cases, strapped pallets and air-drop pods; a supply drone carries images across the gap, and the robot wears a knit hat | *Across the gap*, *Patch on the far side*, *Small site, big blast radius*, boss | Not mirrored (Next trip), critical CVE (Next trip), privileged (Block); each level has a **trip budget** (3 to 5): when it runs out, hold what still needs a trip with Block, and every unused trip is a 100-point bonus; the boss mixes in runs as root |
 | 5. Night Shift (runtime) | The city at night (dusk in light mode) with searchlights and neon; pods ride a skyway as capsule cars and the robot wears a headlamp; the readout shows what each pod is running | *Watch what runs*, *Hands off the pods*, *Signs of a break-in*, boss (*Inspection Night*) | Netcat running, crypto miner, Java started a shell, package manager ran (Kill pod), exec into pod (Block: deny the request) |
 
+### Case files: learn why, not just which button
+
+Outside booth mode, each world opens with a **case file**: a short message from a made-up mission team (who it's from, what happened, your orders), and each later level adds a one-line **case update**. After the practice crate, the scanner readings are **neutral**: they state the facts (the registry name, the CVE score and whether a fix exists, who built it, what the pod is running) without marking them safe or risky, so you decide from the evidence. Turn **Colour hints** on in Settings if you want them back.
+
+When something gets through, the game says **what happened** (for example, the unsigned image had been swapped on the way for one with a backdoor) and **why it was risky**. When you send something back, it says what the fix actually does: a rebuild on the patched base image with a new digest and a fresh signature, a pinned manifest, a Secret instead of plain text, a supply trip into the outpost's mirror registry, or a healthy pod in place of the bad one.
+
+After each level comes a two-question **case review** about the rules you just used, each answer explained, worth 100 points for a right one. The results card shows your review total. Turn it off in Settings. Booth mode keeps the fast, colour-hinted run with no review.
+
 ### Leaderboard
 
 Scores are saved on the device (the top 10 for each world, in the browser's local storage), each with a name or nickname. The leaderboard has a tab for each world. **Export scores** saves them as JSON, so they can be uploaded to an online board later. Nothing is sent anywhere.
@@ -137,6 +145,7 @@ The tests drive the game in headless Chrome, one group per process, two groups a
 | `worlds` | `tests/worlds-test.cjs` | Worlds 4 and 5: unlocking, the trip budget (refused with no trips, one trip per send, the bonus), the outpost and night buttons, a perfect run through both, the runtime rules, the results facts |
 | `booth` | `tests/booth-test.cjs` | Booth mode as a visitor and as staff: the attract screen, any key to play, the four-level mix, the on-screen keyboard, today's board, QR codes on the fact cards, the idle reset, the locked controls and the staff menu |
 | `settings` | `tests/settings-test.cjs` | The Sound card and its volumes, Tab staying inside an open card, the staff PIN (set, confirm, wrong tries, lockout, re-lock), and a page where a permissions policy blocks gamepads (no errors, the game keeps running) |
+| `cases` | `tests/case-test.cjs` | Case files: every rule has a consequence, a fix step and two review questions; the case file and case updates; neutral readings after the practice crate and colour hints in Settings; what a breach did and why; what a rebuild or a trip does; the case review (right and wrong answers, points, focus, the result on the level card and results card, off in Settings, none in booth mode); phones in dark and light |
 | `qr` | `tests/qr-test.cjs` | The QR encoder matches `qrencode` module for module for every doc link and for every size from version 1 to 10 |
 
 ```bash

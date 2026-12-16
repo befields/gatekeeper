@@ -58,6 +58,15 @@ canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelate
 .tag.bad{color:var(--red);border-color:var(--red)}
 .tag.good{color:var(--ok);border-color:var(--ok)}
 .tag.fix{color:var(--gold);border-color:var(--gold)}
+.tag.n{color:var(--text);border-color:var(--line)}
+.casefile{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:10px 0;text-align:left}
+.casefile p{margin:4px 0}.casefile .from{color:var(--muted);font-size:14px}
+.quiz{display:grid;gap:8px;margin-top:12px}
+.quiz button{min-height:48px;text-align:left;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;font-weight:600;cursor:pointer}
+.quiz button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.quiz button.right{border-color:var(--ok)}.quiz button.wrong{border-color:var(--red)}
+.quiz button:disabled{cursor:default;opacity:1}
+.qwhy{background:var(--panel2);border-radius:12px;padding:10px 14px;margin-top:10px;text-align:left}
 .tag i{font-style:normal}
 #patience{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
 #patience div{height:100%;width:0;background:var(--gold);border-radius:99px;transition:width .1s linear}
@@ -109,7 +118,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelate
 .facts li .lg.fact.lg-d{display:block}[data-theme=light] .facts li .lg.fact.lg-d{display:none}[data-theme=light] .facts li .lg.fact.lg-l{display:block}
 .card h2,.score b,.big,.lvl{font-family:'Red Hat Display',sans-serif}
 .brandline{font-size:13px;color:var(--muted);letter-spacing:.04em;margin-top:14px}
-#toast{position:absolute;left:50%;top:6%;transform:translateX(-50%);width:min(92%,max(560px,40vw));background:var(--panel);border:2px solid var(--red);border-radius:16px;padding:10px 14px;font-size:clamp(14px,1.25vw,28px);line-height:1.4;text-align:center;font-weight:700;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+#toast[data-kind=step]{border-color:var(--teal)}
+#toast{white-space:pre-line;position:absolute;left:50%;top:6%;transform:translateX(-50%);width:min(92%,max(560px,40vw));background:var(--panel);border:2px solid var(--red);border-radius:16px;padding:10px 14px;font-size:clamp(14px,1.25vw,28px);line-height:1.4;text-align:center;font-weight:700;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 #toast[hidden]{display:none}
 @media (max-width:600px){.lg.hud{display:none}}
 /* world map */
@@ -348,94 +358,94 @@ const TRUSTED = ['registry.example.gov', 'quay.example.gov'], LOOKALIKE = ['regl
 // Each rule: what makes a crate break it, and what you should do about it. 'block' rules drop it in the vault;
 // 'fix' rules send it back (a rebuild for the image, a fix for the manifest) and it returns ready to ship.
 const RULES = {
-  sign: { icon: 'open', act: 'block', name: '<b>Unsigned</b> → ← Block', why: 'it isn’t signed, so nobody can prove who built it or that it wasn’t changed', test: (c) => !c.signed },
-  reg: { icon: 'flagr', act: 'block', name: '<b>Lookalike registry</b> → ← Block', why: 'it came from a lookalike registry, not a trusted one', test: (c) => !c.trusted },
-  cve: { icon: 'bugr', act: 'fix', name: '<b>Critical CVE</b> → ↓ Rebuild', why: 'it carries a critical vulnerability that a patched rebuild fixes', test: (c) => c.cve >= 9 && c.fixable },
-  nofix: { icon: 'bugx', act: 'block', name: '<b>No fix yet</b> → ← Block', why: 'it carries a critical vulnerability with no fix yet, so a rebuild can’t help', test: (c) => c.cve >= 9 && !c.fixable },
-  prov: { icon: 'facr', act: 'block', name: '<b>Unknown builder</b> → ← Block', why: 'its provenance doesn’t show it was built by your trusted pipeline', test: (c) => !c.prov },
-  sbom: { icon: 'nobar', act: 'fix', name: '<b>No SBOM</b> → ↓ Rebuild', why: 'it has no SBOM, so nobody can see what’s inside it', test: (c) => !c.sbom },
-  root: { icon: 'crown', act: 'block', manifest: true, name: '<b>Runs as root</b> → ← Block', why: 'its manifest runs it as root (user 0), which gives an attacker more to work with', test: (c) => c.root },
-  priv: { icon: 'bolt', act: 'block', manifest: true, name: '<b>Privileged</b> → ← Block', why: 'its manifest asks for privileged mode, which gives it nearly the same access as the host', test: (c) => c.priv },
-  latest: { icon: 'tagr', act: 'fix', manifest: true, name: '<b>:latest tag</b> → ↓ Fix', why: 'it uses the :latest tag, so nobody can say exactly which image will run', test: (c) => c.latest },
-  mirror: { icon: 'diskg', act: 'fix', name: '<b>Not mirrored</b> → ↓ Next trip', why: 'it isn’t in the outpost’s mirror registry, and the outpost can’t reach the internet to pull it', test: (c) => !c.mirrored },
-  netcat: { icon: 'catg', act: 'fix', name: '<b>Netcat running</b> → ↓ Kill pod', why: 'netcat is running in the container, a classic way to open a backdoor', test: (c) => c.netcat },
-  miner: { icon: 'coing', act: 'fix', name: '<b>Crypto miner</b> → ↓ Kill pod', why: 'a cryptocurrency miner is running in it, burning the mission’s compute', test: (c) => c.miner },
-  javash: { icon: 'cupg', act: 'fix', name: '<b>Java started a shell</b> → ↓ Kill pod', why: 'its Java app started a shell, a common sign that someone exploited it', test: (c) => c.javash },
-  pkg: { icon: 'pkgg', act: 'fix', name: '<b>Package manager ran</b> → ↓ Kill pod', why: 'someone ran the package manager inside a running container, which shouldn’t change once it’s running', test: (c) => c.pkg },
-  exec: { icon: 'termr', act: 'block', name: '<b>Exec into pod</b> → ← Block', why: 'someone asked the Kubernetes API to run a command inside the pod, and that request should be denied', test: (c) => c.exec },
-  secret: { icon: 'keyr', act: 'fix', manifest: true, name: '<b>Secret in env</b> → ↓ Fix', why: 'it writes a secret straight into an environment variable instead of reading it from a Secret', test: (c) => c.secret },
+  sign: { icon: 'open', act: 'block', name: '<b>Unsigned</b> → ← Block', why: 'it isn’t signed, so nobody can prove who built it or that it wasn’t changed', attack: 'the unsigned image had been swapped on the way for one with a backdoor', test: (c) => !c.signed },
+  reg: { icon: 'flagr', act: 'block', name: '<b>Lookalike registry</b> → ← Block', why: 'it came from a lookalike registry, not a trusted one', attack: 'the lookalike registry served a booby-trapped copy of the image', test: (c) => !c.trusted },
+  cve: { icon: 'bugr', act: 'fix', name: '<b>Critical CVE</b> → ↓ Rebuild', why: 'it carries a critical vulnerability that a patched rebuild fixes', attack: 'an attacker used the known vulnerability to break into the service', step: 'The pipeline rebuilt it on the patched base image: new digest, signed again, vulnerability gone.', test: (c) => c.cve >= 9 && c.fixable },
+  nofix: { icon: 'bugx', act: 'block', name: '<b>No fix yet</b> → ← Block', why: 'it carries a critical vulnerability with no fix yet, so a rebuild can’t help', attack: 'an attacker used the unpatched vulnerability to break into the service', test: (c) => c.cve >= 9 && !c.fixable },
+  prov: { icon: 'facr', act: 'block', name: '<b>Unknown builder</b> → ← Block', why: 'its provenance doesn’t show it was built by your trusted pipeline', attack: 'it was built outside your pipeline, and it carried code nobody had reviewed', test: (c) => !c.prov },
+  sbom: { icon: 'nobar', act: 'fix', name: '<b>No SBOM</b> → ↓ Rebuild', why: 'it has no SBOM, so nobody can see what’s inside it', attack: 'a vulnerable library was hiding inside it, and nobody knew to look', step: 'The pipeline rebuilt it with an SBOM: a parts list of every component inside.', test: (c) => !c.sbom },
+  root: { icon: 'crown', act: 'block', manifest: true, name: '<b>Runs as root</b> → ← Block', why: 'its manifest runs it as root (user 0), which gives an attacker more to work with', attack: 'an attacker broke into the app, and running as root gave them far more to work with', test: (c) => c.root },
+  priv: { icon: 'bolt', act: 'block', manifest: true, name: '<b>Privileged</b> → ← Block', why: 'its manifest asks for privileged mode, which gives it nearly the same access as the host', attack: 'an attacker broke out of the privileged container onto the host', test: (c) => c.priv },
+  latest: { icon: 'tagr', act: 'fix', manifest: true, name: '<b>:latest tag</b> → ↓ Fix', why: 'it uses the :latest tag, so nobody can say exactly which image will run', attack: 'the tag moved, and a different, untested image started running', step: 'The manifest now names an exact version, so everyone knows which image runs.', test: (c) => c.latest },
+  mirror: { icon: 'diskg', act: 'fix', name: '<b>Not mirrored</b> → ↓ Next trip', why: 'it isn’t in the outpost’s mirror registry, and the outpost can’t reach the internet to pull it', attack: 'the outpost couldn’t pull it without internet, and the service stayed down', step: 'Mirrored on the connected side, carried across the gap, and loaded into the outpost’s mirror registry.', test: (c) => !c.mirrored },
+  netcat: { icon: 'catg', act: 'fix', name: '<b>Netcat running</b> → ↓ Kill pod', why: 'netcat is running in the container, a classic way to open a backdoor', attack: 'the attacker used netcat to open a backdoor and kept it open', step: 'The platform shut the pod down and started a healthy copy in its place.', test: (c) => c.netcat },
+  miner: { icon: 'coing', act: 'fix', name: '<b>Crypto miner</b> → ↓ Kill pod', why: 'a cryptocurrency miner is running in it, burning the mission’s compute', attack: 'the miner burned the mission’s compute all night', step: 'The platform shut the pod down and started a healthy copy in its place.', test: (c) => c.miner },
+  javash: { icon: 'cupg', act: 'fix', name: '<b>Java started a shell</b> → ↓ Kill pod', why: 'its Java app started a shell, a common sign that someone exploited it', attack: 'whoever exploited the app kept their shell', step: 'The platform shut the pod down and started a healthy copy in its place.', test: (c) => c.javash },
+  pkg: { icon: 'pkgg', act: 'fix', name: '<b>Package manager ran</b> → ↓ Kill pod', why: 'someone ran the package manager inside a running container, which shouldn’t change once it’s running', attack: 'someone installed their own tools inside the running container', step: 'The platform shut the pod down and started a healthy copy in its place.', test: (c) => c.pkg },
+  exec: { icon: 'termr', act: 'block', name: '<b>Exec into pod</b> → ← Block', why: 'someone asked the Kubernetes API to run a command inside the pod, and that request should be denied', attack: 'the request went through, and someone ran commands inside the pod', test: (c) => c.exec },
+  secret: { icon: 'keyr', act: 'fix', manifest: true, name: '<b>Secret in env</b> → ↓ Fix', why: 'it writes a secret straight into an environment variable instead of reading it from a Secret', attack: 'anyone who could read the manifest could read the secret, and someone did', step: 'APP_SECRET now comes from an OpenShift Secret instead of plain text in the manifest.', test: (c) => c.secret },
 };
 // Worlds: each one is a stop on an image's way to the cluster, with its own scene, cargo and rules. Three levels and a boss.
 const WORLDS = [
-  { name: 'The Dock', gate: 'Build gate', scene: 'dock', blurb: 'Check images as they leave the build: signed, patched and from a trusted registry.', levels: [
+  { name: 'The Dock', case: { from: 'Platform team · Harbor Mission Systems (example.gov)', situation: 'Last night the build pipeline pulled images from a registry nobody recognised, and a scan found critical vulnerabilities in some of them. Leadership wants proof that only clean, signed images reach the mission cluster.', orders: 'Stand at the build gate and check every image before it ships.' }, gate: 'Build gate', scene: 'dock', blurb: 'Check images as they leave the build: signed, patched and from a trusted registry.', levels: [
     { id: '1-1', rules: ['sign'], speed: 26, wait: 6, count: 8, title: 'Signed or not?',
       intro: 'Every crate is a container image on its way to the mission’s cluster. A signature proves who built the image and that nobody changed it since. Ship signed images, drop unsigned ones in the vault.',
       coach: [{ make: 'clean', text: 'This crate has a <b>🔒 signature</b>. It passes your rule. Press <b>Allow →</b> to ship it to the city.', act: 'allow' },
               { make: 'sign', text: 'This one is <b>🔓 unsigned</b>. Nobody can vouch for it. Press <b>← Block</b> to drop it in the vault.', act: 'block' }] },
-    { id: '1-2', rules: ['sign', 'cve'], speed: 30, wait: 5.2, count: 10, title: 'Patch, don’t panic',
+    { id: '1-2', brief: 'The scan results are in: some images carry critical CVEs that already have fixes.', rules: ['sign', 'cve'], speed: 30, wait: 5.2, count: 10, title: 'Patch, don’t panic',
       intro: 'The scanner now shows each image’s worst known vulnerability (CVE). A CVSS score of 9.0 or higher is critical. Don’t throw those away: send them back to be rebuilt with the fix, and they’ll come back ready to ship.',
       coach: [{ make: 'cve', text: 'This signed image has a <b>🐞 critical CVE</b>. Press <b>↓ Rebuild</b>: it goes back to be patched and returns clean.', act: 'rebuild' }] },
-    { id: '1-3', rules: ['sign', 'cve', 'reg'], speed: 33, wait: 4.8, count: 12, title: 'Trust the source',
+    { id: '1-3', brief: 'Security found pulls from registries whose names are one letter off your own.', rules: ['sign', 'cve', 'reg'], speed: 33, wait: 4.8, count: 12, title: 'Trust the source',
       intro: 'Images should only come from registries you trust. Watch for lookalike names: one wrong letter is enough to fool a tired eye. If a crate breaks two rules, blocking wins.',
       coach: [{ make: 'reg', text: 'Read the registry: <b>🚩 a lookalike name</b>, not your trusted one. Press <b>← Block</b>.', act: 'block' }] },
-    { id: '1-B', boss: true, rules: ['sign', 'cve', 'reg'], speed: 37, wait: 4.2, count: 16, double: .35, title: 'Inspection Day',
+    { id: '1-B', brief: 'An outside auditor is reviewing the build gate today.', boss: true, rules: ['sign', 'cve', 'reg'], speed: 37, wait: 4.2, count: 16, double: .35, title: 'Inspection Day',
       intro: 'The inspectors are watching the dock today. Every dock rule, a faster belt, and more crates that break two rules at once. No practice crate this time.', coach: [] },
   ] },
-  { name: 'The Rail Yard', gate: 'Deploy gate', scene: 'yard', blurb: 'Read the manifest: how will each image run once it’s in the cluster?', levels: [
+  { name: 'The Rail Yard', case: { from: 'Cluster operations · Harbor Mission Systems', situation: 'In another program, a container ran as root and an attacker used it to reach the host. The image was fine. The settings it ran with weren’t.', orders: 'Read each car’s manifest at the deploy gate before the train leaves.' }, gate: 'Deploy gate', scene: 'yard', blurb: 'Read the manifest: how will each image run once it’s in the cluster?', levels: [
     { id: '2-1', rules: ['root', 'priv'], speed: 28, wait: 5.8, count: 10, title: 'Least privilege',
       intro: 'Welcome to the rail yard. Each car carries an image that already passed the dock, plus its manifest: the settings it will run with. Running as root or in privileged mode gives an attacker far more to work with, so block those.',
       coach: [{ make: 'clean', text: 'Read the manifest on the clipboard: <b>non-root and not privileged</b>. Press <b>Allow →</b>.', act: 'allow' },
               { make: 'priv', text: 'This manifest asks for <b>⚡ privileged mode</b>: nearly the same access as the host. Press <b>← Block</b>.', act: 'block' }] },
-    { id: '2-2', rules: ['root', 'priv', 'latest'], speed: 31, wait: 5.2, count: 12, title: 'Pin it down',
+    { id: '2-2', brief: 'Last week two deployments of the same manifest ran different code. Both said :latest.', rules: ['root', 'priv', 'latest'], speed: 31, wait: 5.2, count: 12, title: 'Pin it down',
       intro: 'A tag like :latest can point at a different image tomorrow. A manifest should name an exact version or digest. That’s a quick fix, so don’t block it: send the car back with ↓ Fix and it returns pinned.',
       coach: [{ make: 'latest', text: 'This manifest uses <b>🏷 :latest</b>. Press <b>↓ Fix</b>: it comes back pinned to an exact version.', act: 'rebuild' }] },
-    { id: '2-3', rules: ['root', 'priv', 'latest', 'secret'], speed: 34, wait: 4.8, count: 12, title: 'Keep secrets secret',
+    { id: '2-3', brief: 'A password turned up in a manifest someone pasted into a ticket.', rules: ['root', 'priv', 'latest', 'secret'], speed: 34, wait: 4.8, count: 12, title: 'Keep secrets secret',
       intro: 'A secret typed straight into an environment variable sits in the manifest for anyone who can read it. Keep it in a Secret and reference that instead. Send those back with ↓ Fix too. If a car breaks a Block rule and a Fix rule, blocking wins.',
       coach: [{ make: 'secret', text: 'This manifest writes <b>🔑 APP_SECRET in plain text</b>. Press <b>↓ Fix</b>: it comes back reading it from a Secret.', act: 'rebuild' }] },
-    { id: '2-B', boss: true, rules: ['sign', 'root', 'priv', 'latest', 'secret'], speed: 37, wait: 4.4, count: 16, double: .35, title: 'Inspection Day',
+    { id: '2-B', brief: 'The auditor is back, and a few unsigned images slipped onto the train.', boss: true, rules: ['sign', 'root', 'priv', 'latest', 'secret'], speed: 37, wait: 4.4, count: 16, double: .35, title: 'Inspection Day',
       intro: 'The inspectors are in the rail yard. Every yard rule, plus one from the dock: a few unsigned images slipped onto the train. Faster, and more cars break two rules at once. No practice car.', coach: [] },
   ] },
-  { name: 'The Foundry', gate: 'Provenance', scene: 'foundry', blurb: 'Where was it built, and what’s inside? Read the work order.', levels: [
+  { name: 'The Foundry', case: { from: 'Security office · Harbor Mission Systems', situation: 'Someone built an image on their own laptop, signed it with a team key and pushed it. It looked official. Now leadership asks two questions about every image: who built it, and what’s inside?', orders: 'Check where every image was built and what it contains before it leaves the foundry.' }, gate: 'Provenance', scene: 'foundry', blurb: 'Where was it built, and what’s inside? Read the work order.', levels: [
     { id: '3-1', rules: ['sign', 'prov'], speed: 28, wait: 5.8, count: 10, title: 'Who built this?',
       intro: 'Welcome to the foundry, where images are built. A signature says who vouches for an image; provenance says how and where it was built. Your trusted pipeline records provenance for everything it builds. No provenance, or a builder you don’t trust? Block it. Watch for lookalike builder names.',
       coach: [{ make: 'clean', text: 'Read the work order: signed and <b>🏭 built by your trusted pipeline</b>. Press <b>Allow →</b>.', act: 'allow' },
               { make: 'prov', text: 'This one’s provenance names a <b>🏭 builder you don’t trust</b>. Press <b>← Block</b>.', act: 'block' }] },
-    { id: '3-2', rules: ['sign', 'prov', 'sbom'], speed: 31, wait: 5.2, count: 12, title: 'What’s inside?',
+    { id: '3-2', brief: 'A new vulnerability was announced this morning. Leadership asks: are we affected? Without parts lists, nobody can say.', rules: ['sign', 'prov', 'sbom'], speed: 31, wait: 5.2, count: 12, title: 'What’s inside?',
       intro: 'An SBOM (software bill of materials) is an image’s parts list: every component inside it. Without one, nobody can tell whether the next big vulnerability is in there. That’s fixable: send it back with ↓ Rebuild, and the pipeline rebuilds it with an SBOM.',
       coach: [{ make: 'sbom', text: 'This crate has <b>no SBOM</b>: its parts label is blank. Press <b>↓ Rebuild</b>: the pipeline rebuilds it with one.', act: 'rebuild' }] },
-    { id: '3-3', rules: ['prov', 'sbom', 'cve', 'nofix'], speed: 33, wait: 5, count: 12, title: 'No fix yet',
+    { id: '3-3', brief: 'Some critical CVEs have patches. Some don’t have one yet.', rules: ['prov', 'sbom', 'cve', 'nofix'], speed: 33, wait: 5, count: 12, title: 'No fix yet',
       intro: 'Critical CVEs are back, and now the scanner shows whether a fix exists. If it does, rebuild. If there’s no fix yet, a rebuild can’t help: block it until there is. If a crate breaks a Block rule and a Rebuild rule, blocking wins.',
       coach: [{ make: 'cve', text: 'A <b>critical CVE with a fix available</b>. Press <b>↓ Rebuild</b>.', act: 'rebuild' },
               { make: 'nofix', text: 'A <b>critical CVE with no fix yet</b>: a rebuild would come back just as vulnerable. Press <b>← Block</b>.', act: 'block' }] },
-    { id: '3-B', boss: true, rules: ['reg', 'prov', 'sbom', 'cve', 'nofix'], speed: 37, wait: 4.4, count: 16, double: .35, title: 'Inspection Day',
+    { id: '3-B', brief: 'The auditor tours the foundry, and the lookalike registries are back.', boss: true, rules: ['reg', 'prov', 'sbom', 'cve', 'nofix'], speed: 37, wait: 4.4, count: 16, double: .35, title: 'Inspection Day',
       intro: 'The inspectors are touring the foundry. Every foundry rule, plus one from the dock: lookalike registries are back. Faster, and more crates break two rules at once. No practice crate.', coach: [] },
   ] },
-  { name: 'The Outpost', gate: 'Edge and air gap', scene: 'outpost', blurb: 'An edge site with no internet: only mirrored images get in, and every trip across the gap counts.', levels: [
+  { name: 'The Outpost', case: { from: 'Site lead · Ridge Outpost (example.gov)', situation: 'The outpost has no internet connection. Its cluster can only pull images from its own mirror registry, and the supply run crosses the gap only a few times a level.', orders: 'Decide what goes over on each trip, and hold anything you can’t make safe.' }, gate: 'Edge and air gap', scene: 'outpost', blurb: 'An edge site with no internet: only mirrored images get in, and every trip across the gap counts.', levels: [
     { id: '4-1', rules: ['sign', 'mirror'], trips: 3, speed: 28, wait: 5.8, count: 10, title: 'Across the gap',
       intro: 'Welcome to the outpost: an edge site with no internet connection. Its cluster can only pull images from its own mirror registry. An image that isn’t mirrored yet has to be carried over on the next supply trip (↓ Next trip), and you only get a few trips each level. When they run out, anything that still needs a trip waits at the gate: ← Block it until the next supply run. Every unused trip is worth bonus points.',
       coach: [{ make: 'clean', text: 'Signed and <b>already in the outpost’s mirror</b>. Press <b>Allow →</b>.', act: 'allow' },
               { make: 'mirror', text: 'This image <b>isn’t in the mirror</b> yet, and the outpost can’t reach the internet. Press <b>↓ Next trip</b>: it’s carried across the gap and comes back mirrored. That uses one trip.', act: 'rebuild' }] },
-    { id: '4-2', rules: ['sign', 'mirror', 'cve'], trips: 4, speed: 31, wait: 5.2, count: 12, title: 'Patch on the far side',
+    { id: '4-2', brief: 'A critical CVE turned up in images bound for the outpost.', rules: ['sign', 'mirror', 'cve'], trips: 4, speed: 31, wait: 5.2, count: 12, title: 'Patch on the far side',
       intro: 'A critical CVE with a fix can’t be patched at the outpost: the rebuild happens on the connected side and comes back on a trip. Mirroring and patching share the same trips, so spend them wisely. When they’re gone, hold fixable images with ← Block.',
       coach: [{ make: 'cve', text: 'A <b>critical CVE with a fix</b>. Press <b>↓ Next trip</b>: it’s rebuilt on the connected side and carried back. One trip.', act: 'rebuild' }] },
-    { id: '4-3', rules: ['sign', 'mirror', 'cve', 'priv'], trips: 4, speed: 33, wait: 5, count: 12, title: 'Small site, big blast radius',
+    { id: '4-3', brief: 'The outpost runs on one small, shared server.', rules: ['sign', 'mirror', 'cve', 'priv'], trips: 4, speed: 33, wait: 5, count: 12, title: 'Small site, big blast radius',
       intro: 'Edge hardware is small and shared, so one privileged pod puts the whole site at risk. Block any image whose manifest asks for privileged mode: a trip can’t fix that. If an image needs a trip and breaks a Block rule, blocking wins.',
       coach: [{ make: 'priv', text: 'The manifest asks for <b>⚡ privileged mode</b>. A trip won’t change that. Press <b>← Block</b>.', act: 'block' }] },
-    { id: '4-B', boss: true, rules: ['sign', 'mirror', 'cve', 'root', 'priv'], trips: 5, speed: 36, wait: 4.4, count: 16, double: .35, title: 'Inspection Day',
+    { id: '4-B', brief: 'Inspection day at the outpost: root containers are on the list too.', boss: true, rules: ['sign', 'mirror', 'cve', 'root', 'priv'], trips: 5, speed: 36, wait: 4.4, count: 16, double: .35, title: 'Inspection Day',
       intro: 'The inspectors made it out to the outpost. Every outpost rule, plus one from the rail yard: images that run as root. Five trips, a faster belt, and more images that break two rules at once. No practice crate.', coach: [] },
   ] },
-  { name: 'Night Shift', gate: 'Runtime', scene: 'night', blurb: 'The images made it in. Now watch what the running pods actually do.', levels: [
+  { name: 'Night Shift', case: { from: 'Security operations · Harbor Mission Systems', situation: 'Everything passed the gates, but attackers aim at what’s already running. Tonight the alerts are coming from inside the pods.', orders: 'Watch what each pod runs. Kill pods running something they shouldn’t, and deny requests to get inside them.' }, gate: 'Runtime', scene: 'night', blurb: 'The images made it in. Now watch what the running pods actually do.', levels: [
     { id: '5-1', rules: ['netcat', 'miner'], speed: 28, wait: 5.8, count: 10, title: 'Watch what runs',
       intro: 'Night falls on the cluster. Every image that passed your gates is running now as a pod, riding the skyway. The scanner shows what each pod is running. Something that should never run in a container? Press ↓ Kill pod: the platform shuts it down and starts a healthy copy in its place.',
       coach: [{ make: 'clean', text: 'This pod is running <b>its own app</b> and nothing else. Press <b>Allow →</b>.', act: 'allow' },
               { make: 'netcat', text: '<b>Netcat</b> is running in this pod: a classic backdoor. Press <b>↓ Kill pod</b>: a healthy copy replaces it.', act: 'rebuild' }] },
-    { id: '5-2', rules: ['netcat', 'miner', 'exec'], speed: 31, wait: 5.2, count: 12, title: 'Hands off the pods',
+    { id: '5-2', brief: 'Someone is trying to get a shell inside running pods through the Kubernetes API.', rules: ['netcat', 'miner', 'exec'], speed: 31, wait: 5.2, count: 12, title: 'Hands off the pods',
       intro: 'Some trouble isn’t running yet: someone asks the Kubernetes API to run a command inside a pod (an exec). With runtime enforcement, that request is denied before it happens. ← Block it. Killing the pod wouldn’t stop the next request.',
       coach: [{ make: 'exec', text: 'A request to <b>exec into this pod</b>. Press <b>← Block</b> to deny it.', act: 'block' }] },
-    { id: '5-3', rules: ['miner', 'exec', 'javash', 'pkg'], speed: 33, wait: 5, count: 12, title: 'Signs of a break-in',
+    { id: '5-3', brief: 'Security operations flags two more signs of an exploit.', rules: ['miner', 'exec', 'javash', 'pkg'], speed: 33, wait: 5, count: 12, title: 'Signs of a break-in',
       intro: 'Two more warning signs: a Java app that suddenly starts a shell (often a sign it was exploited), and someone running the package manager inside a running container, which shouldn’t change once it’s running. Kill those pods too. If a pod breaks a Block rule and a Kill rule, blocking wins.',
       coach: [{ make: 'javash', text: 'This <b>Java app just started a shell</b>. Press <b>↓ Kill pod</b>.', act: 'rebuild' }] },
-    { id: '5-B', boss: true, rules: ['netcat', 'miner', 'exec', 'javash', 'pkg'], speed: 36, wait: 4.4, count: 16, double: .35, title: 'Inspection Night',
+    { id: '5-B', brief: 'The busiest night of the year.', boss: true, rules: ['netcat', 'miner', 'exec', 'javash', 'pkg'], speed: 36, wait: 4.4, count: 16, double: .35, title: 'Inspection Night',
       intro: 'The inspectors work the night shift too. Every runtime rule, faster, and more pods that break two rules at once. No practice pod.', coach: [] },
   ] },
 ];
@@ -456,6 +466,94 @@ const PERKS = [
 ];
 const COLORS = ['#0066cc', '#37a3a3', '#f5921b', '#5e40be', '#4d4d4d']; // Red Hat palette: blue, teal, orange, purple, gray
 const sev = (s) => s >= 9 ? 'critical' : s >= 7 ? 'high' : s >= 4 ? 'medium' : 'low';
+// Case review: two questions after each level, from the rules it used. ok is the index of the right answer.
+const QUIZ = {
+  sign: [
+    { q: 'An image is signed with your team’s key. What does the signature prove?', a: ['Who built it, and that nobody changed it since', 'That it has no vulnerabilities', 'That it runs as a non-root user'], why: 'A signature vouches for who built an image and that it hasn’t changed. It says nothing about what’s inside, which is why the scanner checks for CVEs too.' },
+    { q: 'Why not trust an unsigned image, even from a registry you know?', a: ['Nobody can prove who built it or that it wasn’t changed on the way', 'Unsigned images always run as root', 'Registries delete unsigned images'], why: 'Without a signature there’s no proof of who built it or that it’s unchanged. Red Hat Trusted Artifact Signer signs and verifies images so that proof exists.' } ],
+  reg: [
+    { q: 'Your trusted registry is registry.example.gov. An image arrives from reglstry.example.gov. What is it?', a: ['A lookalike registry: block it', 'A mirror of your registry: allow it', 'A typo that a rebuild fixes'], why: 'One swapped letter is a classic trick. Read the whole name, every time.' },
+    { q: 'Where can an OpenShift admin limit which registries images may come from?', a: ['The cluster’s image configuration', 'Each pod’s environment variables', 'The image’s SBOM'], why: 'In the image configuration, cluster admins can list the only registries images may be pulled from, so a lookalike never gets a chance.' } ],
+  cve: [
+    { q: 'An image has a CVE scored 9.6, and a fix exists. What’s the best call?', a: ['Rebuild it with the fix, then ship it', 'Block it for good', 'Allow it: the score is under 10'], why: '9.0 and up is critical. A fix exists, so rebuilding on the patched base picks it up, and the mission still gets its software.' },
+    { q: 'A CVE is scored 5.1. Under your rules, what is it?', a: ['Medium, below the critical line: it can ship', 'Critical: rebuild it', 'Critical: block it'], why: 'CVSS scores of 4.0 to 6.9 are medium. Critical starts at 9.0.' } ],
+  nofix: [
+    { q: 'A critical CVE has no fix yet. Why not send the image back to be rebuilt?', a: ['The rebuild would come back just as vulnerable', 'Rebuilds take too long', 'A rebuild removes the signature'], why: 'A rebuild only helps once a fix exists. Until then, block it.' },
+    { q: 'Which Red Hat Advanced Cluster Security policy criteria tell a vulnerability with a fix from one without?', a: ['Fixable and Fixed by', 'Privileged and Root', 'Image tag and Registry'], why: 'Policies can use the Fixable and Fixed by criteria, so a policy can treat “fix available” and “no fix yet” differently.' } ],
+  prov: [
+    { q: 'An image is signed, but its provenance says it was built on a dev laptop. What’s the call?', a: ['Block it: your trusted pipeline didn’t build it', 'Allow it: it’s signed', 'Rebuild it on the laptop'], why: 'A signature says who vouches for an image. Provenance says how and where it was built. Only your pipeline’s builds go through.' },
+    { q: 'In Red Hat OpenShift Pipelines, what signs the images a pipeline builds, and their provenance?', a: ['Tekton Chains', 'The mirror registry', 'The admission controller'], why: 'Tekton Chains, installed by default, watches each task run and signs the images it builds and their provenance.' } ],
+  sbom: [
+    { q: 'A new vulnerability is announced in a popular library. What helps you find which images contain it?', a: ['Each image’s SBOM', 'Each image’s tag', 'Each image’s signature'], why: 'An SBOM lists the components inside an image, so you can search it, for example for log4j.' },
+    { q: 'An image has no SBOM. Why rebuild it instead of blocking it?', a: ['The pipeline can rebuild it with an SBOM attached', 'No SBOM means it’s malware', 'Only the outpost can add an SBOM'], why: 'A missing parts list is fixable: the pipeline rebuilds the image and produces one.' } ],
+  root: [
+    { q: 'A manifest sets runAsUser: 0. What does that mean?', a: ['The container runs as root', 'The container runs with no user', 'The container runs on node 0'], why: 'User 0 is root. If an attacker breaks into the app, root gives them far more to work with.' },
+    { q: 'By default, which user does OpenShift run a pod as?', a: ['A user from an ID range set aside for its namespace', 'root', 'The user who built the image'], why: 'Security context constraints run pods as a user from their namespace’s range, not as root.' } ],
+  priv: [
+    { q: 'Why block a manifest with privileged: true?', a: ['A privileged container gets nearly the same access as the host', 'Privileged containers run slower', 'Privileged containers can’t be scanned'], why: 'Privileged mode hands the container nearly the same access as the host. One breach becomes a breach of the whole node.' },
+    { q: 'What in OpenShift keeps pods from running privileged by default?', a: ['Security context constraints', 'Tekton Chains', 'The mirror registry'], why: 'By default, security context constraints never let a pod run as privileged.' } ],
+  latest: [
+    { q: 'Why is image app:latest a problem in a manifest?', a: ['The tag can point at a different image tomorrow', 'Images tagged latest are unsigned', 'Images tagged latest run as root'], why: 'A moving tag means nobody can say exactly which image will run.' },
+    { q: 'What fixes a :latest tag?', a: ['Pin an exact version or digest', 'Block the image for good', 'Add a second tag'], why: 'An exact version or digest always names the same image.' } ],
+  secret: [
+    { q: 'A manifest has APP_SECRET written in plain text. What’s the fix?', a: ['Keep it in an OpenShift Secret and reference that', 'Rename it APP_PASSWORD', 'Block the image for good'], why: 'A Secret holds sensitive data apart from the pod, so the manifest no longer shows it to anyone who can read it.' },
+    { q: 'How does a Red Hat Advanced Cluster Security default policy spot secrets in a manifest?', a: ['Environment variables whose names contain SECRET', 'Images bigger than 1 GB', 'Pods with more than one container'], why: 'One default policy flags environment variables whose names contain SECRET.' } ],
+  mirror: [
+    { q: 'The outpost has no internet. Where does its cluster pull images from?', a: ['Its own mirror registry inside the restricted network', 'Straight from the public registry', 'A developer’s laptop'], why: 'A cluster in a restricted network pulls from a mirror registry inside that network.' },
+    { q: 'No host can reach both sides of the gap. How do the images get across?', a: ['Mirror them to a file system and carry it across', 'They can’t: the outpost runs no containers', 'Send them in an e-mail'], why: 'That’s disconnected mirroring: mirror to a file system, carry the host or removable media into the restricted network, then load the mirror registry.' } ],
+  netcat: [
+    { q: 'A pod running a web app is now also running nc -l 4444. Why act?', a: ['Netcat listening on a port is a classic backdoor', 'Netcat uses too much memory', 'Port 4444 belongs to the cluster'], why: 'An app container has no reason to run netcat. Red Hat Advanced Cluster Security ships a default policy for it: Netcat Execution Detected.' },
+    { q: 'With runtime enforcement on, what happens when a pod breaks a runtime policy?', a: ['The pod is shut down and a healthy pod is created in its place', 'The whole node is deleted', 'The image is rebuilt'], why: 'Runtime enforcement shuts down the offending pod, and a healthy one takes its place.' } ],
+  miner: [
+    { q: 'A pod is running xmrig. What is it?', a: ['A cryptocurrency miner', 'A log collector', 'A database'], why: 'Miners burn your compute for someone else. Cryptocurrency Mining Process Execution is one of the default runtime policies.' },
+    { q: 'The miner is already running. Why kill the pod instead of blocking it?', a: ['Blocking can’t stop a process that’s already running', 'Blocking deletes the cluster', 'Killing the pod patches the image'], why: 'The gate is behind it. Shutting down the pod stops the process, and a healthy copy replaces it.' } ],
+  javash: [
+    { q: 'A Java app suddenly starts /bin/sh. What does that often mean?', a: ['Someone exploited the app', 'The app is updating itself', 'The pod is shutting down normally'], why: 'Apps rarely need a shell. A shell from a Java process is a common sign of an exploit.' },
+    { q: 'Which Red Hat Advanced Cluster Security default policy watches for this?', a: ['Shell Spawned by Java Application', 'Kubernetes Actions: Exec into Pod', 'Netcat Execution Detected'], why: 'Shell Spawned by Java Application is one of the default runtime policies.' } ],
+  pkg: [
+    { q: 'Someone ran dnf install inside a running container. Why is that a warning sign?', a: ['A running container shouldn’t change: changes belong in a rebuilt image', 'dnf doesn’t work on Red Hat Enterprise Linux', 'It makes the container restart'], why: 'Containers should stay as built. Installing packages at runtime is how attackers bring in tools.' },
+    { q: 'Which default runtime policy covers this?', a: ['Red Hat Package Manager Execution', 'Kubernetes Actions: Exec into Pod', 'Shell Spawned by Java Application'], why: 'Red Hat Package Manager Execution alerts when the package manager runs in a container.' } ],
+  exec: [
+    { q: 'Someone asks the Kubernetes API to run a command inside a pod. Why deny the request instead of killing the pod?', a: ['Killing the pod wouldn’t stop the next request', 'Denying it deletes the pod', 'Exec requests are always safe'], why: 'The problem is the request, not the pod. Deny the request, and the pod keeps doing its job.' },
+    { q: 'With runtime enforcement, what blocks a pod exec request before it happens?', a: ['The admission controller', 'The SBOM', 'The mirror registry'], why: 'For policies with runtime enforcement, the admission controller blocks commands such as pod exec and port forward.' } ],
+};
+const hintsOn = () => booth || store.hints === true;
+const reviewOn = () => !booth && store.review !== false;
+function quizPick(lv) {
+  const prev = S.level > 0 ? S.run[S.level - 1].rules : [], fresh = lv.rules.filter((r) => !prev.includes(r)), shuf = (a) => a.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+  const order = [...shuf(lv.boss ? [] : fresh), ...shuf(lv.rules)], out = [];
+  S.asked = S.asked || {};
+  for (const r of order) { const left = (QUIZ[r] || []).filter((x) => !S.asked[x.q]); if (!left.length || out.some((x) => x.r === r)) continue; out.push({ r, ...left[Math.floor(Math.random() * left.length)] }); if (out.length === 2) break; }
+  for (const r of order) { if (out.length === 2) break; for (const x of QUIZ[r] || []) if (out.length < 2 && !out.some((y) => y.q === x.q)) out.push({ r, ...x }); }
+  return out.map((x) => { S.asked[x.q] = true; const opts = x.a.map((t, i) => ({ t, ok: i === 0 })); return { ...x, opts: opts.map((o) => [Math.random(), o]).sort((a, b) => a[0] - b[0]).map((o) => o[1]) }; });
+}
+function review(done) {
+  const lv = L(); $('toast').hidden = true; msgT = 0;
+  S.rv = { qs: quizPick(lv), i: 0, right: 0, picked: null, done };
+  const build = (c) => {
+    const rv = S.rv, q = rv.qs[rv.i];
+    c.append(h('div', { class: 'kicker', text: `Case review · question ${rv.i + 1} of ${rv.qs.length}` }), h('h2', { id: 'cardTitle', text: q.q }));
+    const box = h('div', { class: 'quiz', role: 'group', 'aria-labelledby': 'cardTitle' });
+    q.opts.forEach((o, i) => {
+      const b = h('button', { text: (rv.picked == null ? '' : o.ok ? '✓ ' : i === rv.picked ? '✗ ' : '') + o.t, onclick: () => {
+        if (rv.picked != null) return; rv.picked = i;
+        if (o.ok) { rv.right++; S.quizRight = (S.quizRight || 0) + 1; S.score += 100; hud(); sfx(660, .08, 'square'); } else sfx(200, .12, 'triangle');
+        S.quizAsked = (S.quizAsked || 0) + 1;
+        showCard(build); } });
+      if (rv.picked != null) { b.disabled = true; if (o.ok) b.classList.add('right'); else if (i === rv.picked) b.classList.add('wrong'); }
+      box.append(b);
+    });
+    c.append(box);
+    if (rv.picked != null) {
+      const ok = q.opts[rv.picked].ok;
+      c.append(html('div', { class: 'qwhy', role: 'status' }, `<b>${ok ? 'Right. +100' : 'Not quite.'}</b> ${q.why}`));
+      const last = rv.i >= rv.qs.length - 1;
+      c.append(h('div', { class: 'btns' }, btn(last ? 'Continue' : 'Next question', () => { if (last) { S.rvLast = `${rv.right} of ${rv.qs.length}`; S.rv = null; done(); } else { rv.i++; rv.picked = null; showCard(build); } }, 'cta')));
+      say(`${ok ? 'Right.' : 'Not quite.'} ${q.why}`);
+    } else c.append(h('p', { class: 'keys', text: 'Right answers are worth 100 points each.' }));
+  };
+  showCard(build);
+}
 // what you should do with a crate under the rules in play: block beats fix beats allow
 // At the outpost, with no trips left, an image that needs a trip waits at the gate: Block.
 function needed(c) { const broken = c.rules.filter((r) => RULES[r].test(c)); if (broken.some((r) => RULES[r].act === 'block')) return 'block'; if (broken.length) return S && !S.attract && S.trips != null && S.trips <= 0 ? 'block' : 'rebuild'; return 'allow'; }
@@ -547,15 +645,15 @@ function decide(choice, auto = false) {
     pop(c.x, c.y - 28, `${label} +${pts}${mult > 1 ? ' ×' + mult : ''}`, choice === 'block' ? 'var(--red)' : choice === 'rebuild' ? 'var(--gold)' : 'var(--ok)');
     say(`${label}. Plus ${pts}.`);
     sfx(choice === 'block' ? 330 : choice === 'rebuild' ? 520 : 660, .07, 'square'); setTimeout(() => sfx(choice === 'block' ? 440 : choice === 'rebuild' ? 780 : 990, .08, 'square'), 70);
-    if (choice === 'rebuild') S.rebuilt++;
+    if (choice === 'rebuild') { S.rebuilt++; const fx = c.rules.find((r) => RULES[r].test(c) && RULES[r].act === 'fix'); const step = fx === 'cve' && L().scene === 'outpost' ? 'Rebuilt with the fix on the connected side, carried across the gap, and loaded into the outpost’s mirror registry.' : fx && RULES[fx].step; if (step && !c.coach) flashMsg(step, 2.6, 'step'); }
     setPose(S.streak % 3 === 0 ? 'cheer' : choice, .8);
   } else if (choice === 'allow') { // let a risky image through: breach
     if (!keepCombo()) S.streak = 0;
     S.shields--; S.damage++; S.breaches++; setPose('breach', 1.6); S.shake = motionPaused ? 0 : .35; S.beacon = 3;
-    const why = brokenWhy(c)[0];
-    pop(c.x, c.y - 28, 'Breach!', 'var(--red)'); S.lastMsg = `Breach: ${why}.`;
-    say(`${auto ? 'Too slow, it went through. ' : ''}Breach: ${why}. ${S.shields} shields left.`); sfx(120, .35, 'sawtooth');
-    flashMsg(`Breach: ${why}.`, 3);
+    const why = brokenWhy(c)[0], bad = c.rules.find((r) => RULES[r].test(c)), atk = (bad && RULES[bad].attack) || why;
+    pop(c.x, c.y - 28, 'Breach!', 'var(--red)'); S.lastMsg = `Breach: ${atk}. You should have stopped it: ${why}.`;
+    say(`${auto ? 'Too slow, it went through. ' : ''}Breach: ${atk}. ${S.shields} shields left.`); sfx(120, .35, 'sawtooth');
+    flashMsg(`Breach: ${atk}.\nWhy it was risky: ${why}.`, 4.5);
     for (let i = 0; i < 14; i++) S.parts.push({ x: 350 + rnd() * 26, y: 100 + rnd() * 30, vx: (rnd() - .5) * 6, vy: -8 - rnd() * 10, life: 2 + rnd(), kind: 'smoke' });
   } else {
     if (!keepCombo()) S.streak = 0;
@@ -1077,7 +1175,7 @@ function inspectPanel() {
 const compactQ = matchMedia('(orientation:landscape) and (max-height:500px)');
 function inspectKids(c) {
   const sm = compactQ.matches;
-  const tag = (txt, cls, icon) => el('span', { class: 'tag ' + cls }, iconImg(icon), document.createTextNode(txt));
+  const tag = (txt, cls, icon) => el('span', { class: 'tag ' + (hintsOn() || c.coach ? cls : 'n') }, iconImg(icon), document.createTextNode(txt));
   const kids = [], man = c.rules.some((r) => RULES[r].manifest);
   const scn = sceneNow();
   if (c.rebuilt) kids.push(tag(scn === 'night' ? 'healthy copy' : scn === 'outpost' ? (sm ? 'carried over' : 'carried over the gap') : man ? 'fixed' : sm ? 'patched' : 'rebuilt and patched', 'good', 'wrench'));
@@ -1117,7 +1215,7 @@ function fitInspect() {
   const hh = Math.ceil(row.getBoundingClientRect().height);
   row.replaceChildren(...keep); row.style.minHeight = hh + 'px';
 }
-function flashMsg(t, secs = 1.6) { flashText = t; msgT = secs; if (S && S.coachNow) return; $('toast').textContent = t; $('toast').hidden = false; }
+function flashMsg(t, secs = 1.6, kind = '') { flashText = t; msgT = secs; if (S && S.coachNow) return; $('toast').textContent = t; $('toast').dataset.kind = kind; $('toast').hidden = false; }
 function pop(x, y, text, color) { const e = el('div', { class: 'pop', text }); e.style.left = ((x + OX) / VW * 100) + '%'; e.style.top = ((y + OY) / VH * 100) + '%'; e.style.color = color; $('pops').append(e); setTimeout(() => e.remove(), 1050); }
 function glow(act) { for (const [a, b] of [['block', 'bBlock'], ['rebuild', 'bRebuild'], ['allow', 'bAllow']]) $(b).classList.toggle('glow', a === act); }
 function showCoach(c) { $('toast').hidden = true; S.coachNow = c; setPose('coach', 99); $('coach').innerHTML = c.coach.text; $('coach').hidden = false; glow(c.coach.act); say($('coach').textContent); }
@@ -1126,7 +1224,7 @@ function coachNudge(c) { const want = { block: '← Block', rebuild: WORDS(L()).
 // ================= screens =================
 let lastCard = null;
 let cardKind = 'other', cardSince = 0;
-function showCard(build, remember = true, kind = 'other') { if (kind !== 'staff' && kind !== 'pin') staffOpen = false; cardKind = kind; cardSince = performance.now(); if (remember) lastCard = build; const card = $('card'); card.className = 'card'; card.replaceChildren(); build(card); $('screen').hidden = false; (card.querySelector('input') || card.querySelector('.cta') || card.querySelector('button'))?.focus(); }
+function showCard(build, remember = true, kind = 'other') { if (kind !== 'staff' && kind !== 'pin') staffOpen = false; cardKind = kind; cardSince = performance.now(); if (remember) lastCard = build; const card = $('card'); card.className = 'card'; card.replaceChildren(); build(card); $('screen').hidden = false; (card.querySelector('input') || card.querySelector('.cta') || card.querySelector('button'))?.focus({ preventScroll: true }); card.scrollTop = 0; }
 function hideCard() { $('screen').hidden = true; staffOpen = false; }
 const h = (tag, props, ...kids) => el(tag, props, ...kids);
 const html = (tag, props, inner) => { const e = el(tag, props); e.innerHTML = inner; return e; };
@@ -1199,6 +1297,8 @@ function soundCard(back) {
   showCard((c) => c.append(h('div', { class: 'kicker', text: 'Settings' }), h('h2', { id: 'cardTitle', text: 'Sound' }),
     slider('music', 'Music volume'), slider('sfx', 'Sound effects volume'),
     h('div', { class: 'btns' }, btn(`Music: ${musicOn ? 'on' : 'off'}`, () => { $('bMusic').click(); redo(); }), btn(`Sound effects: ${sfxOn ? 'on' : 'off'}`, () => { $('bSound').click(); redo(); })),
+    ...(booth ? [] : [h('h3', { text: 'Help while you play' }), h('p', { class: 'keys', text: 'Colour hints mark each scanner reading safe or risky. Off, you read the evidence yourself.' }),
+      h('div', { class: 'btns' }, btn(`Colour hints: ${store.hints === true ? 'on' : 'off'}`, () => { store.hints = store.hints !== true; save(); lastInspect = ''; redo(); }), btn(`Case review after each level: ${store.review !== false ? 'on' : 'off'}`, () => { store.review = store.review === false; save(); redo(); }))]),
     h('div', { class: 'btns' }, btn('Done', back, 'cta'))), false, cardKind === 'staff' ? 'staff' : 'other');
 }
 function howTo(back) {
@@ -1214,7 +1314,7 @@ function howTo(back) {
     h('div', { class: 'btns' }, btn('Got it', back, 'cta'))));
 }
 function intro() {
-  Object.assign(S, { mode: 'intro', trips: S.run[S.level].trips ?? null, crates: [], returns: [], spawned: 0, resolved: 0, correct: 0, decisions: 0, slowLeft: 0, slowCharges: 1 + S.perks.slow, saverLeft: S.perks.saver, coachNow: null, sig: null });
+  Object.assign(S, { mode: 'intro', trips: S.run[S.level].trips ?? null, reviewed: false, rvLast: null, crates: [], returns: [], spawned: 0, resolved: 0, correct: 0, decisions: 0, slowLeft: 0, slowCharges: 1 + S.perks.slow, saverLeft: S.perks.saver, coachNow: null, sig: null });
   const lv = L(), w = WORLDS[lv.world], noun = lv.scene === 'yard' ? 'car' : lv.scene === 'night' ? 'pod' : 'crate';
   S.coachQ = !booth && (store.coached || {})[lv.id] ? [] : lv.coach.map((x) => ({ ...x }));
   hud(); fitInspect(); $('coach').hidden = true; glow(null);
@@ -1222,13 +1322,17 @@ function intro() {
   const prev = S.level > 0 ? S.run[S.level - 1].rules : [], fresh = lv.rules.filter((r) => !prev.includes(r));
   showCard((c) => c.append(
     h('div', { class: 'kicker', text: S.counts ? `Level ${S.level + 1} of ${S.run.length} · ${w.name}` : `World ${lv.world + 1} · ${w.name} · ${lv.boss ? 'Boss level' : `Level ${S.level + 1} of ${S.run.length}`}` }),
-    h('h2', { id: 'cardTitle', text: lv.title }), h('p', { text: lv.intro }),
+    h('h2', { id: 'cardTitle', text: lv.title }),
+    ...(!booth && !S.counts && S.level === 0 && w.case ? [h('div', { class: 'casefile' }, h('p', { class: 'from', text: `Case file · from: ${w.case.from}` }), html('p', {}, `<b>What happened:</b> ${w.case.situation}`), html('p', {}, `<b>Your orders:</b> ${w.case.orders}`))] : []),
+    ...(!booth && lv.brief ? [html('p', { style: 'color:var(--text)' }, `<b>Case update:</b> ${lv.brief}`)] : []),
+    h('p', { text: lv.intro }),
     html('p', { style: 'color:var(--text)' }, lv.boss ? `Boss level: every rule below, faster, with more ${noun}s that break two rules.` : `New rule${fresh.length > 1 ? 's' : ''}: ${fresh.map((r) => ruleName(r, lv)).join(' · ')}`),
     h('p', { class: 'keys', text: `${lvCount()} ${noun}s · ${S.shields} shield${S.shields === 1 ? '' : 's'}${S.trips != null ? ` · ${S.trips} trips` : ''}${S.coachQ.length ? ` · the first ${noun} is a practice one` : ''}` }),
     h('div', { class: 'btns' }, btn('Open the gate', () => { hideCard(); S.mode = 'play'; hud(); say(`${lv.boss ? 'Boss level' : 'Level ' + (S.level + 1)}. ${lv.title}.`); }, 'cta'), btn('Quit', title))));
 }
 function levelEnd() {
   if (!S || S.mode !== 'levelEnd') return;
+  if (reviewOn() && !S.counts && !S.reviewed) { S.reviewed = true; return review(levelEnd); }
   const acc = S.decisions ? S.correct / S.decisions : 0, stars = acc >= .95 ? 3 : acc >= .75 ? 2 : 1, lv = L();
   const tripsLeft = S.trips, bonus = tripsLeft != null ? tripsLeft * 100 : 0; S.score += bonus; S.trips = null; hud();
   store.coached = { ...(store.coached || {}), [lv.id]: true };
@@ -1238,7 +1342,7 @@ function levelEnd() {
   const lastLevel = S.level >= S.run.length - 1;
   showCard((c) => {
     c.append(h('div', { class: 'kicker', text: `${lv.boss ? 'Boss level' : 'Level ' + (S.level + 1)} cleared` }), h('div', { class: 'stars', 'aria-label': `${stars} of 3 stars`, text: '★'.repeat(stars) + '☆'.repeat(3 - stars) }),
-      h('p', { text: `${S.correct} of ${S.decisions} calls right · score ${S.score.toLocaleString()}` }));
+      h('p', { text: `${S.correct} of ${S.decisions} calls right${S.rvLast != null ? ` · case review ${S.rvLast}` : ''} · score ${S.score.toLocaleString()}` }));
     if (tripsLeft != null) c.append(h('p', { class: 'keys', text: tripsLeft ? `${tripsLeft} unused trip${tripsLeft === 1 ? '' : 's'} · +${bonus} bonus` : 'Every trip used · no bonus' }));
     if (lastLevel) { c.append(h('div', { class: 'btns' }, btn('See your results', () => endGame(true), 'cta'), btn('Quit', title))); return; }
     c.append(h('h2', { id: 'cardTitle', text: 'Pick an upgrade' }));
@@ -1260,7 +1364,7 @@ function endGame(won) {
     c.append(h('div', { class: 'kicker', text: won ? (S.counts ? 'Mission secured' : `World ${S.world + 1} cleared · mission secured`) : 'The city was breached' }), h('h2', { id: 'cardTitle', text: `${S.score.toLocaleString()} points` }));
     if (!won && S.lastMsg) c.append(h('p', { text: S.lastMsg }));
     if (next != null) c.append(h('p', { style: 'color:var(--text);font-weight:700', text: `World ${next + 1} unlocked: ${WORLDS[next].name}.` }));
-    c.append(h('p', { text: `Reached ${S.counts ? 'level ' + (S.level + 1) : lv.boss ? `the World ${S.world + 1} boss` : 'level ' + lv.id} · ${S.rebuilt} sent back and fixed · ${S.breaches} breach${S.breaches === 1 ? '' : 'es'}` }));
+    c.append(h('p', { text: `Reached ${S.counts ? 'level ' + (S.level + 1) : lv.boss ? `the World ${S.world + 1} boss` : 'level ' + lv.id} · ${S.rebuilt} sent back and fixed · ${S.breaches} breach${S.breaches === 1 ? '' : 'es'}${S.quizAsked ? ` · case review ${S.quizRight || 0} of ${S.quizAsked} right` : ''}` }));
     const box = h('form', { class: 'namebox' });
     const inp = h('input', { id: 'nm', maxlength: '16', autocomplete: 'nickname', placeholder: 'Your name or nickname', value: store.lastName || '' });
     const err = h('div', { class: 'err', role: 'alert' });

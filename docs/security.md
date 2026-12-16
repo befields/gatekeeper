@@ -57,3 +57,13 @@ Gatekeeper is a single static HTML file with no server, no network calls and no 
 | Network | Still none. |
 
 The booth-mode note above ("there is no PIN") is superseded by the staff PIN row here.
+
+## Addendum, 2026-12-16: case files and the case review
+
+| Area | How it's handled |
+| --- | --- |
+| New content | Case files, case updates, breach consequences, fix steps and 32 review questions are fixed strings in the game. The case file, the review explanation and the case update are rendered with `innerHTML` from those fixed strings only, the same as the existing intro and fact cards; answer buttons, kickers and questions use `textContent`. Nothing from the player, the URL or storage is ever written into the page as HTML. |
+| New data at rest | Two booleans in local storage: `hints` (colour hints, off by default) and `review` (the case review, on unless set to `false`). Read as strict comparisons, so any other value falls back to the default. |
+| Randomness | The review picks and shuffles questions with `Math.random`, kept apart from the seeded generator that drives the crates, so the crate sequence is unchanged. |
+| Accessibility | Answers are real buttons in a labelled group; the first answer gets focus; a picked answer is marked with ✓ or ✗ as well as colour; the explanation is a `role="status"` region and is also spoken by the screen-reader announcer. Card focus no longer scrolls the card, and each card opens at its top, so a long case file is read from the start on short screens. |
+| Network | Still none. |
