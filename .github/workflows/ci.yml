@@ -46,7 +46,7 @@ jobs:
         # Every group tests/run-all.cjs knows, one job each.
         # Each group runs on both editions: the Red Hat one and the general one.
         edition: [redhat, general]
-        group: [play, sizes-dark, sizes-light, worlds, booth, settings, qr]
+        group: [play, sizes-dark, sizes-light, worlds, booth, settings, qr, cases, learning]
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
