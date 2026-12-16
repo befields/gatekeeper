@@ -10,6 +10,10 @@
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
 [![One HTML file](https://img.shields.io/badge/one-HTML_file-555)](gatekeeper.html)
 [![Works offline](https://img.shields.io/badge/works-offline-2e7d32)](#-run-it-build-it-test-it)
+[![CI](https://github.com/befields/gatekeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/befields/gatekeeper/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/befields/gatekeeper/actions/workflows/codeql.yml/badge.svg)](https://github.com/befields/gatekeeper/actions/workflows/codeql.yml)
+[![Security](https://github.com/befields/gatekeeper/actions/workflows/security.yml/badge.svg)](https://github.com/befields/gatekeeper/actions/workflows/security.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/befields/gatekeeper/badge)](https://scorecard.dev/viewer/?uri=github.com/befields/gatekeeper)
 
 ### [▶ Play now](https://befields.github.io/arcade-remix/#play=gatekeeper)
 
@@ -144,6 +148,8 @@ node tests/run-all.cjs booth qr   # any groups by name
 
 They need Node.js 22+, Google Chrome at `/usr/bin/google-chrome` (set `CHROME_PATH` for another location) and, for the `qr` group, `qrencode` (Fedora: `dnf install qrencode`). `GK_FILE=/path/to/gatekeeper.html` tests another copy of the game. Screenshots go to `shots/`, which git ignores.
 
+CI runs everything on every pull request and every push to main, on GitHub-hosted runners: it rebuilds the general edition and checks the committed `gatekeeper-open.html` matches, runs every test group above in headless Chrome (one job per group), and runs the security scans (CodeQL, dependency review, `npm audit`, a gitleaks secret scan and an OWASP ZAP baseline scan of the game). See [`SECURITY.md`](SECURITY.md) to report a problem.
+
 ## How it's made
 
 The whole game is one HTML file: a pixel scene drawn on a canvas, the UI, original chiptune music played with WebAudio, and the fonts and logos embedded as `data:` URLs. There are no runtime dependencies and no network calls; the only dev dependency is `puppeteer-core`, for the tests. Security notes are in [`docs/security.md`](docs/security.md).
@@ -158,6 +164,8 @@ The whole game is one HTML file: a pixel scene drawn on a canvas, the UI, origin
 | `icon/` | The app icon (`gatekeeper.svg`, a 512 px PNG) and `make-icon.py`, which draws it |
 | `tests/` | The headless tests (see Tests) and `run-all.cjs`, which runs them in parallel |
 | `tools/install-linux.sh` | Launcher install for Linux |
+| `.github/`, `.zap/` | The CI and security workflows, Dependabot settings and the OWASP ZAP rules |
+| `SECURITY.md` | How to report a security problem |
 | `docs/facts.md` | Every fact the game states, with the page it was checked against |
 | `docs/security.md` | Security notes |
 | `docs/screenshots/` | The screenshots in this README |
