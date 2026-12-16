@@ -1,0 +1,59 @@
+# Security notes (OWASP Top 10:2025 and ASVS 5.0 lens), 2026-12-14
+
+Gatekeeper is a single static HTML file with no server, no network calls and no third-party scripts.
+
+| Area | How it's handled |
+| --- | --- |
+| A01 Broken access control / A07 Authentication | Nothing to protect: no accounts, no server, no API. |
+| A02 Security misconfiguration | No external resources. Fonts and logos are embedded as `data:` URLs. The doc links open with `target="_blank" rel="noopener"`. |
+| A03 Software supply chain | No runtime dependencies. The only dev dependency is `puppeteer-core` (pinned, tests only, never shipped). |
+| A05 Injection (XSS) | The only user input is the leaderboard name. It is limited to letters, digits, spaces and `. _ ' -`, cut to 16 characters, and only ever shown with `textContent`. Every `innerHTML` in the code takes fixed strings from the game itself. |
+| Data at rest | The browser's local storage holds settings and the local top 10 (name, score, level, date). There is no personal data beyond the nickname a player types. **Export scores** writes that same JSON to a file the player chooses to download. |
+| A10 Exceptional conditions | Local storage reads are wrapped in `try`. Audio fails silently when blocked. A breach or quit mid-level can't leave a stuck screen (Esc always works). |
+| Accessibility and safety | Pause motion (M) and `prefers-reduced-motion`. No flashing above 3 per second. Readable contrast in dark and light. Screen-reader announcements through an `aria-live` region. |
+
+**Future:** an online leaderboard would be the first network call and needs its own review: input validation on the server, rate limits, and no personal data beyond a nickname.
+
+## Addendum, 2026-12-14: booth mode
+
+| Area | How it's handled |
+| --- | --- |
+| Switching it on | `?booth` / `?booth=off` only sets a flag in local storage. No other query parameter is read, and nothing from the URL is ever put on the page. |
+| Visitor lockdown | Theme, sound, music and motion controls are hidden and their keys ignored. Outbound doc links become plain text, so a visitor can't open the web from the booth screen. Kiosk mode (`--kiosk`) is recommended so the browser frame and address bar aren't reachable. |
+| Staff menu | Opened with Ctrl+Alt+S, or a 3-second hold in the top-left corner. This is a convenience, not a security boundary: there is no PIN, and anyone who knows the gesture can open it. The worst they can do is change settings, export the scores or clear today's board. A PIN is a possible next step if a booth needs one. |
+| Names on a shared screen | The name box starts empty, so one visitor never sees another's name, and the previous player's name isn't remembered in booth mode. Names follow the same character rules as before and are shown only with `textContent`. The on-screen keyboard only appends characters to the input. |
+| Data | Booth scores (name, score, level, date) are kept in local storage on that device, capped at the last 2,000. Staff export them as JSON. Nothing is sent anywhere. |
+| Idle reset | It never interrupts the staff menu, and it can't lose a saved score (scores are saved the moment Save or Done is pressed). |
+
+## Addendum, 2026-12-14: worlds, the map and the rail yard
+
+| Area | How it's handled |
+| --- | --- |
+| New data at rest | Local storage now also holds per-level best stars (`stars`), cleared worlds (`cleared`), the best score per world (`best`), coached levels by id (`coached`) and the staff "all worlds unlocked" flag (`allWorlds`). Leaderboard entries gain a `world` number. None of these hold personal data, and every read still goes through the existing `try`/`catch` loader, so a corrupted value at worst resets progress. |
+| Output | Map tiles, pips, leaderboard tabs and the scanner readouts are built with `textContent`. The new fact cards and coach lines are fixed strings in the game, the same as before. No new `innerHTML` takes data from the player or the URL. |
+| Links | The two new doc links (ACS default policies, OpenShift secrets) open with `target="_blank" rel="noopener"`, and become plain text in booth mode like the others. |
+| Unlock flag | "All worlds unlocked" sits in the staff menu, which has no PIN (see above). It only skips the World 1 clear on that device; it changes no scores. |
+| Network | Still none. The map, scenes and music are drawn and played locally. |
+
+## Addendum, 2026-12-14: World 3, the Foundry
+
+| Area | How it's handled |
+| --- | --- |
+| New content | New rules, levels, scene and cargo drawn on the canvas; the scanner readouts (builder names, SBOM, fix available) are fixed strings built with `textContent`. Builder names are made up on the reserved `example` domain. |
+| New logo | The official Red Hat OpenShift Pipelines technology icon (white on dark, standard on light), embedded unchanged as a `data:` URL like the other logos. |
+| Links | Three new doc links (two OpenShift Pipelines pages, the ACS policy criteria) open with `target="_blank" rel="noopener"` and become plain text in booth mode. |
+| Data and network | No new storage keys beyond the per-level stars and per-world best score already described. Still no network. |
+
+## Addendum, 2026-12-14: worlds 4 and 5, settings, the staff PIN and QR codes
+
+| Area | How it's handled |
+| --- | --- |
+| New content | The Outpost and Night Shift add rules, levels, scenes and cargo drawn on the canvas. Scanner readouts (mirror status, process names, exec requests) are fixed strings built with `textContent`. The trip budget lives only in memory during a level. |
+| Links | Three new doc links (the OpenShift mirror registry page, two anchors on the ACS Operating page) open with `target="_blank" rel="noopener"` and become plain text in booth mode. |
+| Sound settings | Two numbers (`vol.music`, `vol.sfx`, 0 to 100) in local storage, clamped on every read, so a hand-edited value can't push the volume out of range. |
+| Focus | Tab and Shift+Tab stay inside the open card (it is already a modal `role="dialog"`), which fixes focus slipping behind it. |
+| Staff PIN | Optional, 4 digits, set from the staff menu (it must be typed twice). Stored as `{ salt, hash }`: a random salt and a 2,000-round FNV-1a hash, never the digits. Three wrong tries lock the keypad for 60 seconds (kept in local storage, so a reload doesn't reset it). Leaving the staff menu any way locks it again. **This is a deterrent, not a security boundary:** four digits are guessable offline by anyone who can read local storage, and anyone with the browser's developer tools or the right to clear its data can remove the PIN. It protects nothing valuable: the worst a visitor could do inside is change settings, export or clear the booth's scores. Kiosk mode stays the real protection for a booth. |
+| QR codes | Made in the page by the game's own encoder (byte mode, level L, versions 1 to 10) from the doc links already in the game's fixed fact strings. Nothing from the player or the URL is ever encoded. The SVG is built with `createElementNS` and `setAttribute` (numbers and a path string only), not `innerHTML`. The encoder is tested against `qrencode` module for module. No network: a visitor's phone opens docs.redhat.com itself, not the booth. |
+| Network | Still none. |
+
+The booth-mode note above ("there is no PIN") is superseded by the staff PIN row here.
