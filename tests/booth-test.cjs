@@ -37,11 +37,14 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
 
   // play level 1 right, then lose on purpose to reach the results
   await ev(() => [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Open the gate').click());
+  // The moves below go in through evaluate(), which the idle timer can't see, so each one also counts as
+  // input, as a visitor's taps would. Otherwise a slow runner can pass 45 s here and the "Still there?"
+  // overlay comes up and later eats the tap on the attract screen.
   for (let i = 0; i < 1500; i++) {
-    const m = await ev(() => { const c = current(); if (S.mode === 'play' && c && atScanner(c)) decide(S.level === 0 || c.coach ? needed(c) : needed(c) === 'allow' ? 'block' : 'allow'); if (!document.getElementById('screen').hidden && S.mode !== 'over') { const x = document.querySelector('.perk') || [...document.querySelectorAll('#card button')].find((e) => e.textContent === 'Open the gate'); if (x) x.click(); } return S.mode; });
+    const m = await ev(() => { lastInput = performance.now(); const c = current(); if (S.mode === 'play' && c && atScanner(c)) decide(S.level === 0 || c.coach ? needed(c) : needed(c) === 'allow' ? 'block' : 'allow'); if (!document.getElementById('screen').hidden && S.mode !== 'over') { const x = document.querySelector('.perk') || [...document.querySelectorAll('#card button')].find((e) => e.textContent === 'Open the gate'); if (x) x.click(); } return S.mode; });
     if (m === 'over') break; await wait(80);
   }
-  await wait(400);
+  await wait(400); await ev(() => { lastInput = performance.now(); });
   check(await ev(() => S.mode === 'over' && !!document.querySelector('.osk')), 'results show the on-screen keyboard');
   check(await ev(() => !document.querySelector('#card .facts a') && !!document.querySelector('#card .doclink')), 'fact cards have no outbound links in booth mode');
   check(await ev(() => document.querySelectorAll('#card .facts figure.qr svg').length === 4), 'each of the four booth fact cards shows a QR code to scan instead');
@@ -56,6 +59,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
   check(await ev(() => S.attract && document.getElementById('cardTitle').textContent === 'GATEKEEPER'), 'Done goes back to the attract screen');
 
   // idle reset
+  check(await ev(() => document.getElementById('idle').hidden), 'no "Still there?" overlay over the attract screen');
   await p.mouse.click(683, 300); await wait(200);
   check(await ev(() => S.mode === 'intro'), 'a tap on the attract screen starts a game');
   await ev(() => { lastInput = performance.now() - 50000; }); await wait(150);
