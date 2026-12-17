@@ -47,7 +47,7 @@ node tests/run-all.cjs booth qr   # any groups by name
 
 They need Node.js 22+, Google Chrome at `/usr/bin/google-chrome` (set `CHROME_PATH` for another location) and, for the `qr` group, `qrencode` (Fedora: `dnf install qrencode`). The 3D view runs in headless Chrome with its software renderer. `GK_FILE=/path/to/gatekeeper-open.html` tests another copy of the game.
 
-CI runs every test group on both editions on every pull request and every push to main, rebuilds the general edition and checks the committed `gatekeeper-open.html` matches, and runs the security scans (CodeQL, dependency review and a gitleaks secret scan; an OWASP ZAP baseline scan runs on pushes to main and weekly). See [`SECURITY.md`](SECURITY.md) to report a problem.
+CI runs every test group on both editions on every pull request and every push to main, rebuilds the general edition and checks the committed `gatekeeper-open.html` matches, and runs the security scans (CodeQL, dependency review and a gitleaks secret scan; an OWASP ZAP baseline scan runs on pushes to main and weekly). See [`SECURITY.md`](../SECURITY.md) to report a problem.
 
 ## README screenshots
 
@@ -55,7 +55,7 @@ CI runs every test group on both editions on every pull request and every push t
 
 ## How it's made
 
-The game is written as ES modules in `src/` and built into one HTML file. The 3D city is drawn with [three.js](https://threejs.org/) (bundled into the file, MIT licence), with bloom, shadows and a day-to-night palette that follows light and dark mode. The network is a small simulator written for the game: links, switches that learn MAC addresses, VLANs, loops, IP addressing, DHCP, routing with TTL, ports, DNS and TLS checks, Ansible playbook runs, OpenShift Routes and NetworkPolicies, and firewalld zones with rich rules. The music and sound effects are synthesised with WebAudio. There are no network calls: the fonts and the logo are embedded as `data:` URLs, and the page's Content Security Policy blocks connections. Development tools: `rolldown` (the bundler), `three` and `puppeteer-core` (the tests). Security notes are in [`docs/security.md`](docs/security.md).
+The game is written as ES modules in `src/` and built into one HTML file. The 3D city is drawn with [three.js](https://threejs.org/) (bundled into the file, MIT licence), with bloom, shadows and a day-to-night palette that follows light and dark mode. The network is a small simulator written for the game: links, switches that learn MAC addresses, VLANs, loops, IP addressing, DHCP, routing with TTL, ports, DNS and TLS checks, Ansible playbook runs, OpenShift Routes and NetworkPolicies, and firewalld zones with rich rules. The music and sound effects are synthesised with WebAudio. There are no network calls: the fonts and the logo are embedded as `data:` URLs, and the page's Content Security Policy blocks connections. Development tools: `rolldown` (the bundler), `three` and `puppeteer-core` (the tests). Security notes are in [`docs/security.md`](security.md).
 
 ## What's in the repo
 
