@@ -3,6 +3,7 @@ const path = require('path'), fs = require('fs');
 const file = 'file://' + (process.env.GK_FILE || path.join(__dirname, '..', 'gatekeeper.html'));
 const out = path.join(__dirname, '..', 'shots'); fs.mkdirSync(out, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const fixHelper = require('./fix-helper.cjs');
 const only = process.argv[2]; // 'shots' or 'play' to run one part
 const themeOnly = process.argv[3]; // with 'shots': 'dark' or 'light' to run half the size matrix
 (async () => {
@@ -11,6 +12,7 @@ const themeOnly = process.argv[3]; // with 'shots': 'dark' or 'light' to run hal
   const page = async (w, h, store) => {
     const p = await b.newPage(); p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
     await p.setViewport({ width: w, height: h });
+    await p.evaluateOnNewDocument(fixHelper);
     await p.evaluateOnNewDocument((s) => localStorage.setItem('gatekeeper-proto', JSON.stringify({ howSeen: true, ...s })), store);
     await p.goto(file); await wait(700); return p;
   };
@@ -26,7 +28,7 @@ const themeOnly = process.argv[3]; // with 'shots': 'dark' or 'light' to run hal
   const playLevel = async (p, seen, shot) => {
     await clickText(p, 'Open the gate');
     for (let i = 0; i < 2000; i++) {
-      const st = await p.evaluate(() => { const c = current(); let coach = false, act = null; if (S.mode === 'play' && c && atScanner(c)) { coach = !!c.coach; act = needed(c); decide(act); } return { mode: S.mode, coach, act }; });
+      const st = await p.evaluate(() => { solveAll(); const c = current(); let coach = false, act = null; if (S.mode === 'play' && c && atScanner(c)) { coach = !!c.coach; act = needed(c); decide(act); solveAll(); } return { mode: S.mode, coach, act }; });
       if (st.coach) seen.coach++; if (st.act === 'rebuild') seen.rebuild++;
       if (shot && i === 60) await p.screenshot({ path: shot });
       if (st.mode === 'levelEnd' && !(await p.evaluate(() => document.getElementById('screen').hidden))) break;
@@ -48,27 +50,35 @@ const themeOnly = process.argv[3]; // with 'shots': 'dark' or 'light' to run hal
       await p.evaluate(() => document.querySelectorAll('.world')[0].click()); await wait(200);
       await clickText(p, 'Open the gate'); await p.waitForFunction(() => !document.getElementById('coach').hidden, { timeout: 15000 }); await wait(300);
       await p.screenshot({ path: `${out}/coach-${tag}.png` }); await overflow(p, 'coach ' + tag);
-      await p.evaluate(() => decide(needed(current()))); await wait(5000);
+      await p.evaluate(() => { decide(needed(current())); solveAll(); }); await wait(5000);
       await p.screenshot({ path: `${out}/play-${tag}.png` }); await overflow(p, 'play ' + tag);
-      // the rail yard at its busiest: the World 2 boss, five manifest badges per car
+      // the fix step: the opened crate, then the safe values, fit on every screen
+      await p.evaluate(() => { store.allWorlds = true; startWorld(1); S.level = 3; intro(); hideCard(); S.mode = 'play'; const c = makeCrate('hostpath'); Object.assign(c.bad, { root: true, priv: true }); c.x = ARCH_X; S.crates = [c]; decide('rebuild'); }); await wait(200);
+      if ((await p.evaluate(() => S.mode)) !== 'fix') errs.push('the fix step did not open ' + tag);
+      await p.screenshot({ path: `${out}/fix-line-${tag}.png` }); await overflow(p, 'fix line ' + tag);
+      if (await p.evaluate(() => { const r = document.getElementById('card').getBoundingClientRect(); return r.top < -1 || r.bottom > innerHeight + 1 || r.left < -1 || r.right > innerWidth + 1; })) errs.push('the fix card spills off the screen ' + tag);
+      await p.evaluate(() => solveFix()); await wait(150);
+      await p.screenshot({ path: `${out}/fix-value-${tag}.png` }); await overflow(p, 'fix value ' + tag);
+      await p.evaluate(() => { solveAll(); title(); }); await wait(150);
+      // the rail yard at its busiest: the World 2 boss, five rules on every car
       await p.evaluate(() => { store.allWorlds = true; startWorld(1); S.level = 3; intro(); }); await wait(200);
       await p.screenshot({ path: `${out}/yard-intro-${tag}.png` }); await overflow(p, 'yard intro ' + tag);
       await clickText(p, 'Open the gate'); await wait(5000);
-      for (let i = 0; i < 3; i++) { await p.evaluate(() => { const c = current(); if (c && atScanner(c)) decide(needed(c)); }); await wait(1200); }
+      for (let i = 0; i < 3; i++) { await p.evaluate(() => { const c = current(); if (c && atScanner(c)) { decide(needed(c)); solveAll(); } }); await wait(1200); }
       const grew = await p.evaluate(() => { const r = document.getElementById('irow'); return r.scrollHeight > r.getBoundingClientRect().height + 1; });
       if (grew) errs.push('scanner panel overflowed its fitted height ' + tag);
       await p.screenshot({ path: `${out}/yard-${tag}.png` }); await overflow(p, 'yard ' + tag);
-      // the foundry boss: work orders, the combined CVE readout
+      // the foundry boss: the longest pod specs
       await p.evaluate(() => { startWorld(2); S.level = 3; intro(); }); await wait(200);
       await clickText(p, 'Open the gate'); await wait(5000);
-      for (let i = 0; i < 3; i++) { await p.evaluate(() => { const c = current(); if (c && atScanner(c)) decide(needed(c)); }); await wait(1200); }
+      for (let i = 0; i < 3; i++) { await p.evaluate(() => { const c = current(); if (c && atScanner(c)) { decide(needed(c)); solveAll(); } }); await wait(1200); }
       if (await p.evaluate(() => { const r = document.getElementById('irow'); return r.scrollHeight > r.getBoundingClientRect().height + 1; })) errs.push('foundry scanner panel overflowed ' + tag);
       await p.screenshot({ path: `${out}/foundry-${tag}.png` }); await overflow(p, 'foundry ' + tag);
-      // the outpost boss (trips chip, five badges) and the night shift boss (process readouts)
+      // the outpost boss and the night shift boss (process readouts)
       for (const [wi, name] of [[3, 'outpost'], [4, 'night']]) {
         await p.evaluate((wi) => { startWorld(wi); S.level = 3; intro(); }, wi); await wait(200);
         await clickText(p, 'Open the gate'); await wait(4500);
-        for (let i = 0; i < 3; i++) { await p.evaluate(() => { const c = current(); if (c && atScanner(c)) decide(needed(c)); }); await wait(1100); }
+        for (let i = 0; i < 3; i++) { await p.evaluate(() => { const c = current(); if (c && atScanner(c)) { decide(needed(c)); solveAll(); } }); await wait(1100); }
         if (await p.evaluate(() => { const r = document.getElementById('irow'); return r.scrollHeight > r.getBoundingClientRect().height + 1; })) errs.push(`${name} scanner panel overflowed ` + tag);
         await p.screenshot({ path: `${out}/${name}-${tag}.png` }); await overflow(p, `${name} ` + tag);
       }
@@ -98,8 +108,8 @@ const themeOnly = process.argv[3]; // with 'shots': 'dark' or 'light' to run hal
     if (!w1.cleared || !w1.cleared[0] || !w1.next || ['1-1', '1-2', '1-3', '1-B'].some((id) => w1.stars[id] !== 3)) errs.push('World 1 clear did not save stars, unlock World 2 or offer it: ' + JSON.stringify(w1));
     await p.screenshot({ path: `${out}/results-world1.png` });
     await clickText(p, 'Next: The Rail Yard'); await wait(200);
-    const yardFix = await p.evaluate(() => ({ scene: sceneNow(), hidden: document.getElementById('bRebuild').disabled }));
-    if (yardFix.scene !== 'yard' || !yardFix.hidden) errs.push('World 2 level 1 should be the rail yard with the Fix button greyed out: ' + JSON.stringify(yardFix));
+    const yardFix = await p.evaluate(() => ({ scene: sceneNow(), off: document.getElementById('bRebuild').disabled || document.getElementById('bRebuild').hidden }));
+    if (yardFix.scene !== 'yard' || yardFix.off) errs.push('World 2 level 1 should be the rail yard with ↓ Fix on offer: ' + JSON.stringify(yardFix));
     for (let lv = 0; lv < 4; lv++) {
       await p.screenshot({ path: `${out}/intro-2-${lv + 1}.png` });
       if (lv === 1) { const fx = await p.evaluate(() => ({ hidden: document.getElementById('bRebuild').hidden || document.getElementById('bRebuild').disabled, text: document.getElementById('bRebuild').firstChild.textContent })); if (fx.hidden || fx.text !== '↓ Fix') errs.push('World 2 level 2 should show ↓ Fix: ' + JSON.stringify(fx)); }
@@ -109,11 +119,11 @@ const themeOnly = process.argv[3]; // with 'shots': 'dark' or 'light' to run hal
     }
     if (!(await p.evaluate(() => [...document.querySelectorAll('#card button')].some((x) => x.textContent === 'Next: The Foundry')))) errs.push('World 2 clear did not offer World 3');
     await clickText(p, 'Next: The Foundry'); await wait(200);
-    const fdy = await p.evaluate(() => ({ scene: sceneNow(), mid: document.getElementById('bRebuild').disabled }));
-    if (fdy.scene !== 'foundry' || !fdy.mid) errs.push('World 3 level 1 should be the foundry with the Rebuild button greyed out: ' + JSON.stringify(fdy));
+    const fdy = await p.evaluate(() => ({ scene: sceneNow(), off: document.getElementById('bRebuild').disabled, text: document.getElementById('bRebuild').firstChild.textContent }));
+    if (fdy.scene !== 'foundry' || fdy.off || fdy.text !== '↓ Fix') errs.push('World 3 level 1 should be the foundry with ↓ Fix on offer: ' + JSON.stringify(fdy));
     for (let lv = 0; lv < 4; lv++) {
       await p.screenshot({ path: `${out}/intro-3-${lv + 1}.png` });
-      if (lv === 2) { const nf = await p.evaluate(() => { const c = { rules: ['prov', 'sbom', 'cve', 'nofix'], prov: true, sbom: true, cve: 9.5, fixable: false }; const d = { ...c, fixable: true }; return [needed(c), needed(d), document.getElementById('bRebuild').textContent]; }); if (nf.join() !== 'block,rebuild,↓ Rebuildrebuild in the pipeline') errs.push('no-fix rule wrong: ' + nf); }
+      if (lv === 2) { const nf = await p.evaluate(() => { const app = { rules: ['priv', 'capadd'], bad: { priv: true }, needs: {}, fixed: {} }, tool = { ...app, needs: { priv: true } }, both = { ...app, bad: { priv: true, capadd: true }, needs: { priv: true } }; return [needed(app), needed(tool), needed(both), needed({ ...app, bad: {} })]; }); if (nf.join() !== 'rebuild,block,block,allow') errs.push('host rule wrong (an app that asks for privileged is fixed, a node tool that needs it is blocked, block wins): ' + nf); }
       await playLevel(p, seen, lv === 1 ? `${out}/foundry-play.png` : null);
       if (lv < 3) await p.evaluate(() => document.querySelector('.perk').click()); else await clickText(p, 'See your results');
       await wait(250);
@@ -162,7 +172,7 @@ const themeOnly = process.argv[3]; // with 'shots': 'dark' or 'light' to run hal
     await p.evaluate(() => title());
     // losing run: allow everything bad
     await startWorld(p, 0); await clickText(p, 'Open the gate');
-    for (let i = 0; i < 1500; i++) { const st = await p.evaluate(() => { const c = current(); if (S.mode === 'play' && c && atScanner(c)) { decide(c.coach ? needed(c) : needed(c) === 'allow' ? 'block' : 'allow'); } const adv = () => { const why = [...document.querySelectorAll('#card button')].find((e) => e.textContent === 'Got it'); if (why) { cardSince = 0; why.click(); return; } if (S.rv) { const q = document.querySelector('.quiz button:not([disabled])'); if (q) { q.click(); return; } const n = [...document.querySelectorAll('#card .btns button')].find((x) => /Next question|Continue/.test(x.textContent)); if (n) { n.click(); return; } } const b = document.querySelector('.perk') || [...document.querySelectorAll('#card button')].find((e) => e.textContent === 'Open the gate'); if (b) b.click(); }; if (!document.getElementById('screen').hidden && S.mode !== 'over') adv(); return S.mode; }); if (st === 'over') break; await wait(80); }
+    for (let i = 0; i < 1500; i++) { const st = await p.evaluate(() => { solveAll(); const c = current(); if (S.mode === 'play' && c && atScanner(c)) { decide(c.coach ? needed(c) : needed(c) === 'allow' ? 'block' : 'allow'); solveAll(); } const adv = () => { const why = [...document.querySelectorAll('#card button')].find((e) => e.textContent === 'Got it'); if (why) { cardSince = 0; why.click(); return; } if (S.rv) { const q = document.querySelector('.quiz button:not([disabled])'); if (q) { q.click(); return; } const n = [...document.querySelectorAll('#card .btns button')].find((x) => /Next question|Continue/.test(x.textContent)); if (n) { n.click(); return; } } const b = document.querySelector('.perk') || [...document.querySelectorAll('#card button')].find((e) => e.textContent === 'Open the gate'); if (b) b.click(); }; if (!document.getElementById('screen').hidden && S.mode !== 'over') adv(); return S.mode; }); if (st === 'over') break; await wait(80); }
     await wait(500); await p.screenshot({ path: `${out}/results-lost.png` });
     if ((await p.evaluate(() => S.mode)) !== 'over') errs.push('losing run did not end the game');
     console.log('lost', await p.evaluate(() => JSON.stringify({ mode: S.mode, score: S.score, shields: S.shields, kicker: document.querySelector('.kicker').textContent })));

@@ -1,4 +1,4 @@
-// Worlds 4 and 5, end to end: the Outpost's trip budget and the Night Shift's runtime rules,
+// Worlds 4 and 5, end to end: the Outpost's image and Secret rules and the Night Shift's runtime rules,
 // with a perfect run through both worlds on a device that has already cleared worlds 1 to 3.
 const puppeteer = require('puppeteer-core');
 const path = require('path'), fs = require('fs');
@@ -6,6 +6,7 @@ const file = 'file://' + (process.env.GK_FILE || path.join(__dirname, '..', 'gat
 const out = path.join(__dirname, '..', 'shots'); fs.mkdirSync(out, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const fails = [];
+const fixHelper = require('./fix-helper.cjs');
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(what); };
 
 (async () => {
@@ -13,6 +14,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
   const errs = [];
   const p = await b.newPage(); p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await p.setViewport({ width: 1366, height: 768 });
+  await p.evaluateOnNewDocument(fixHelper);
   await p.evaluateOnNewDocument(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('gatekeeper-proto', JSON.stringify({ theme: 'dark', music: false, sfx: false, howSeen: true, cleared: { 0: true, 1: true, 2: true } })); } });
   await p.goto(file + '?booth=off'); await wait(600);
   const ev = (fn, ...a) => p.evaluate(fn, ...a);
@@ -24,8 +26,8 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
   const playLevel = async (seen) => {
     await clickText('Open the gate');
     for (let i = 0; i < 2000; i++) {
-      const st = await ev(() => { const c = current(); let act = null, trips = S.trips; if (S.mode === 'play' && c && atScanner(c)) { act = needed(c); decide(act); } return { mode: S.mode, act, trips, hidden: document.getElementById('screen').hidden }; });
-      if (st.act === 'rebuild') seen.mid++; if (st.act === 'block' && st.trips === 0) seen.held++;
+      const st = await ev(() => { solveAll(); const c = current(); let act = null; if (S.mode === 'play' && c && atScanner(c)) { act = needed(c); decide(act); solveAll(); } return { mode: S.mode, act, hidden: document.getElementById('screen').hidden }; });
+      if (st.act === 'rebuild') seen.mid++; if (st.act === 'block') seen.held++;
       if (st.mode === 'levelEnd' && !st.hidden) break;
       await wait(70);
     }
@@ -41,36 +43,28 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
 
   // ---- World 4: the Outpost ----
   await ev(() => document.querySelectorAll('.world')[3].click()); await wait(200);
-  check(await ev(() => sceneNow() === 'outpost' && S.trips === 3 && /3 trips/.test(document.getElementById('card').innerText)), 'level 4-1 starts at the outpost with 3 trips, and the intro says so');
+  check(await ev(() => sceneNow() === 'outpost' && S.trips === null && !/trips/.test(document.getElementById('card').innerText)), 'level 4-1 starts at the outpost, with no trip budget');
   await p.screenshot({ path: `${out}/w-outpost-intro.png` });
   const seen4 = { mid: 0, held: 0, levels: [] };
   for (let lv = 0; lv < 4; lv++) {
     if (lv === 0) {
-      const hudOk = await ev(() => ({ mid: document.getElementById('bRebuild').textContent, block: document.getElementById('bBlock').textContent, chip: document.querySelector('#rules .trips')?.textContent }));
-      check(hudOk.mid === '↓ Next tripcarry it over the gap' && hudOk.block === '← Blockhold it at the gate' && hudOk.chip === 'Trips left: 3', `outpost buttons and the trips chip: ${JSON.stringify(hudOk)}`);
+      const hudOk = await ev(() => ({ mid: document.getElementById('bRebuild').textContent, block: document.getElementById('bBlock').textContent, chip: !!document.querySelector('#rules .trips') }));
+      check(hudOk.mid === '↓ Fixopen it, fix the line' && hudOk.block === '← Blockhold it at the gate' && !hudOk.chip, `outpost buttons, and no trips chip: ${JSON.stringify(hudOk)}`);
     }
     await playLevel(seen4);
     if (lv < 3) await ev(() => document.querySelector('.perk').click()); else await clickText('See your results');
     await wait(250);
   }
   check(seen4.levels.length === 4 && seen4.levels.every((l) => l.correct === l.decisions), `perfect run through the Outpost (${seen4.levels.map((l) => `${l.id} ${l.correct}/${l.decisions}`).join(', ')})`);
-  check(seen4.mid > 0, `images were sent on supply trips (${seen4.mid})`);
-  check(seen4.levels.every((l) => /unused trip|Every trip used/.test(l.card)), 'every Outpost level card reports the trip bonus');
-  check(await ev(() => document.getElementById('card').innerText.includes('Mirror it first') && [...document.querySelectorAll('#card button')].some((x) => x.textContent === 'Next: Night Shift')), 'the Outpost results show the mirror registry fact and offer Night Shift');
+  check(seen4.mid > 0 && seen4.held > 0, `specs were fixed (${seen4.mid}) and lookalike registries blocked (${seen4.held})`);
+  check(await ev(() => { const t = document.getElementById('card').innerText; return t.includes('Pin the image') && t.includes('Passwords belong in Secrets') && [...document.querySelectorAll('#card button')].some((x) => x.textContent === 'Next: Night Shift'); }), 'the Outpost results show the image and Secret facts and offer Night Shift');
   await p.screenshot({ path: `${out}/w-outpost-results.png` });
 
-  // the trip budget, on its own: with no trips left an image that needs one must be held
-  await ev(() => { store.coached = {}; startWorld(3); }); await wait(150); // a fresh device, so the practice crates come back
-  const rules = await ev(() => { S.trips = 0; const c = { rules: ['sign', 'mirror'], signed: true, mirrored: false }; const a = needed(c); S.trips = 2; const b2 = needed(c); return [a, b2]; });
-  check(rules.join() === 'block,rebuild', `needs a trip: Block with no trips left, the trip button while there are some (${rules})`);
-  await clickText('Open the gate');
-  await p.waitForFunction(() => { const c = current(); return c && atScanner(c) && c.coach; }, { timeout: 20000 });
-  await ev(() => decide(needed(current()))); // the clean practice crate
-  await p.waitForFunction(() => { const c = current(); return c && atScanner(c) && c.coach; }, { timeout: 20000 });
-  const tripTry = await ev(() => { const before = S.decisions; S.trips = 0; hud(); decide('rebuild'); const r = { decisions: S.decisions - before, stillThere: !!current() && !current().choice, toast: flashText, chip: document.querySelector('#rules .trips').className }; S.trips = 3; hud(); return r; });
-  check(tripTry.decisions === 0 && tripTry.stillThere && /No trips left/.test(tripTry.toast) && /out/.test(tripTry.chip), `with no trips left, ↓ Next trip is refused without a penalty (${JSON.stringify(tripTry)})`);
-  const used = await ev(() => { const t = S.trips; decide('rebuild'); return [t, S.trips]; });
-  check(used[0] - used[1] === 1, `a trip costs one from the budget (${used})`);
+  // the Outpost's rules on their own: :latest and a typed password are fixed, a lookalike registry is blocked, block wins
+  const r4 = await ev(() => { const base = { rules: ['latest', 'secret', 'reg'], bad: {}, needs: {}, fixed: {} }; return [needed(base), needed({ ...base, bad: { latest: true } }), needed({ ...base, bad: { secret: true } }), needed({ ...base, bad: { reg: true } }), needed({ ...base, bad: { latest: true, reg: true } })]; });
+  check(r4.join() === 'allow,rebuild,rebuild,block,block', `outpost rules: clean ship, :latest fix, password fix, lookalike block, both block (${r4})`);
+  const fixLatest = await ev(() => { newGame(false, WORLDS[3].levels, 3); S.mode = 'play'; hideCard(); const c = makeCrate('latest'); c.x = ARCH_X; S.crates = [c]; decide('rebuild'); const lines = [...document.querySelectorAll('#card .spec button')].map((x) => x.textContent); solveFix(); const opts = [...document.querySelectorAll('#card .quiz button')].map((x) => x.textContent); solveFix(); return { lines, opts, toast: document.getElementById('toast').textContent, mode: S.mode }; });
+  check(fixLatest.lines.some((t) => /:latest$/.test(t)) && fixLatest.opts.some((t) => /:stable/.test(t)) && /exact version/.test(fixLatest.toast) && fixLatest.mode === 'play', `fixing :latest: the line, the choices (a moving tag is a wrong one) and what the fix did (${JSON.stringify(fixLatest)})`);
   await ev(() => title()); await wait(150);
 
   // ---- World 5: Night Shift ----
@@ -94,7 +88,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
   check(end.text.includes('Watch what runs') && end.text.includes('Deny the request') && !end.next && end.cleared[4], 'Night Shift results: both runtime facts, no next world, World 5 saved as cleared');
   await p.screenshot({ path: `${out}/w-night-results.png` });
   // the readout and the rules: a pod running netcat needs killing, an exec request needs denying, both at once: deny
-  const r5 = await ev(() => { const base = { rules: ['netcat', 'miner', 'exec'], netcat: false, miner: false, exec: false, proc: 'nginx' }; return [needed(base), needed({ ...base, netcat: true }), needed({ ...base, exec: true }), needed({ ...base, netcat: true, exec: true })]; });
+  const r5 = await ev(() => { const base = { rules: ['netcat', 'miner', 'exec'], bad: {}, needs: {}, fixed: {}, proc: 'nginx' }; return [needed(base), needed({ ...base, bad: { netcat: true } }), needed({ ...base, bad: { exec: true } }), needed({ ...base, bad: { netcat: true, exec: true } })]; });
   check(r5.join() === 'allow,rebuild,block,block', `runtime rules: clean allow, netcat kill, exec deny, both deny (${r5})`);
 
   await b.close();

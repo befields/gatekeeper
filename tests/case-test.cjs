@@ -1,11 +1,12 @@
 // Case files: the case brief on each world's first level, neutral scanner evidence unless colour
-// hints are on, what a breach did and why, what a rebuild does, and the case review after each level.
+// hints are on, what a breach did and why, the fix step, and the case review after each level.
 const puppeteer = require('puppeteer-core');
 const path = require('path'), fs = require('fs');
 const file = 'file://' + (process.env.GK_FILE || path.join(__dirname, '..', 'gatekeeper.html'));
 const out = path.join(__dirname, '..', 'shots'); fs.mkdirSync(out, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const fails = [];
+const fixHelper = require('./fix-helper.cjs');
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(what); };
 
 (async () => {
@@ -13,6 +14,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
   const errs = [];
   const p = await b.newPage(); p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await p.setViewport({ width: 1366, height: 768 });
+  await p.evaluateOnNewDocument(fixHelper);
   await p.evaluateOnNewDocument(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('gatekeeper-proto', JSON.stringify({ theme: 'dark', music: false, sfx: false, howSeen: true, cleared: { 0: true, 1: true, 2: true, 3: true } })); } });
   await p.goto(file + '?booth=off'); await wait(600);
   const ev = (fn, ...a) => p.evaluate(fn, ...a);
@@ -24,7 +26,10 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
     const bad = [];
     for (const [r, x] of Object.entries(RULES)) {
       if (!x.attack) bad.push(`${r}: no attack`);
-      if (x.act === 'fix' && !x.step && r !== 'cve') bad.push(`${r}: no step`);
+      if (x.act !== 'block' && !x.step) bad.push(`${r}: no step`);
+      if (x.act === 'host' && !x.need) bad.push(`${r}: no reason a node tool needs it`);
+      if (x.line && x.act !== 'block') { const c = { app: APPS[0], uid: 1001, reg: TRUSTED[0], cap: 'SYS_ADMIN', hpath: '/var/log' }, o = x.opts(c);
+        if (o.length !== 3 || o[0].why || o.slice(1).some((y) => !y.why) || new Set(o.map((y) => y.t)).size !== 3) bad.push(`${r}: the fix needs a safe value and two wrong ones that say why`); }
       if (!QUIZ[r] || QUIZ[r].length !== 2) bad.push(`${r}: needs 2 questions`);
       for (const q of QUIZ[r] || []) if (q.a.length !== 3 || !q.why || new Set(q.a).size !== 3) bad.push(`${r}: bad question ${q.q}`);
     }
@@ -48,7 +53,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
     return { bad, first };
   });
   check(picks.bad.length === 0, `every level gets two different questions from its own rules, one right answer each ${picks.bad.join('; ')}`);
-  check(picks.first === 'cve', `level 1-2 asks about its new rule first (${picks.first})`);
+  check(picks.first === 'nonroot', `level 1-2 asks about its new rule first (${picks.first})`);
 
   // ---- the case file on World 1, level 1 ----
   await ev(() => { store.coached = {}; startWorld(0); }); await wait(250);
@@ -59,31 +64,72 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
 
   // the practice crate keeps its colours; after it, the scanner is neutral
   await p.waitForFunction(() => { const c = current(); return c && atScanner(c) && c.coach; }, { timeout: 20000 });
-  check(await ev(() => { const c = current(); c.signed = false; lastInspect = ''; inspectPanel(); const r = !!document.querySelector('#irow .tag.risk') && !document.querySelector('#irow .tag.good, #irow .tag.bad, #irow .tag.fix'); c.signed = true; lastInspect = ''; inspectPanel(); return r; }), 'the practice crate marks a risky reading, without the button colours');
-  for (let i = 0; i < 400; i++) { const st = await ev(() => { const c = current(); if (c && atScanner(c)) { if (c.coach) { decide(needed(c)); return 'coach'; } return 'real'; } return 'wait'; }); if (st === 'real') break; await wait(60); }
+  check(await ev(() => { const c = current(); c.bad.root = true; lastInspect = ''; inspectPanel(); const r = !!document.querySelector('#irow .tag.risk') && !document.querySelector('#irow .tag.good, #irow .tag.bad, #irow .tag.fix'); c.bad.root = false; lastInspect = ''; inspectPanel(); return r; }), 'the practice crate marks a risky line, without the button colours');
+  for (let i = 0; i < 400; i++) { const st = await ev(() => { solveAll(); const c = current(); if (c && atScanner(c)) { if (c.coach) { decide(needed(c)); solveAll(); return 'coach'; } return 'real'; } return 'wait'; }); if (st === 'real') break; await wait(60); }
   await wait(80);
-  check(await ev(() => document.querySelectorAll('#irow .tag.n').length > 0 && !document.querySelector('#irow .tag.good, #irow .tag.bad, #irow .tag.fix, #irow .tag.risk')), 'after practice the scanner readings are neutral: you read the evidence');
-  await ev(() => { store.hints = true; const c = current(); c.signed = false; lastInspect = ''; }); await wait(120);
+  check(await ev(() => { const c = current(); c.bad.root = true; c.trap = null; lastInspect = ''; inspectPanel(); return document.querySelectorAll('#irow .tag.n').length > 0 && !document.querySelector('#irow .tag.good, #irow .tag.bad, #irow .tag.fix, #irow .tag.risk'); }), 'after practice the scanner shows the spec neutrally, even a risky line: you read it yourself');
+  await ev(() => { store.hints = true; lastInspect = ''; }); await wait(120);
   check(await ev(() => !!document.querySelector('#irow .tag.risk') && !document.querySelector('#irow .tag.good, #irow .tag.bad, #irow .tag.fix')), 'with Colour hints on, a risky reading is marked as a risk, never with a button colour');
   await ev(() => { store.hints = false; lastInspect = ''; });
 
   // a breach says what happened and why
-  const breach = await ev(() => { const c = current(); c.signed = false; decide('allow'); return { card: document.getElementById('card').innerText, mode: S.mode, last: S.lastMsg }; });
-  check(breach.mode === 'why' && /Breach/i.test(breach.card) && /The unsigned image had been swapped/.test(breach.card) && /Why it was risky: it isn’t signed/.test(breach.card), `a breach pauses the belt and says what happened and why: ${JSON.stringify(breach.card)}`);
+  const breach = await ev(() => { const c = current(); c.bad.root = true; decide('allow'); return { card: document.getElementById('card').innerText, mode: S.mode, last: S.lastMsg }; });
+  check(breach.mode === 'why' && /Breach/i.test(breach.card) && /running as root, took over/.test(breach.card) && /Why it was risky: it runs as user 0/.test(breach.card) && /The right call: ↓ Fix/.test(breach.card), `a breach pauses the belt and says what happened and why: ${JSON.stringify(breach.card)}`);
   check(/^Breach: .*Why it was risky/.test(breach.last), 'the results remember the breach and its reason');
   await ev(() => whyDone());
   await p.screenshot({ path: `${out}/case-breach-1366.png` });
 
-  // ---- level 1-2: a case update, and a rebuild shows what it does ----
+  // ---- level 1-2: a case update ----
   await ev(() => { S.level = 1; S.shields = 3; intro(); }); await wait(250);
   t = await card();
-  check(/Case update: The scan results are in/.test(t) && !/Case file · from/.test(t), 'level 1-2 has a case update, not the full case file');
-  await clickText('Open the gate');
-  for (let i = 0; i < 500; i++) { const st = await ev(() => { const c = current(); if (c && atScanner(c)) { if (c.coach) { decide(needed(c)); return 'coach'; } return 'real'; } return 'wait'; }); if (st === 'real') break; await wait(60); }
-  const step = await ev(() => { const c = current(); c.cve = 9.5; c.fixable = true; c.signed = true; decide('rebuild'); return document.getElementById('toast').textContent; });
-  check(/patched base image: new digest, signed again/.test(step), `a rebuild says what the pipeline does: ${JSON.stringify(step)}`);
-  const trip = await ev(() => { newGame(false, WORLDS[3].levels, 3); S.level = 1; S.trips = 4; S.mode = 'play'; const c = makeCrate('cve'); c.x = ARCH_X; c.signed = true; c.mirrored = true; S.crates = [c]; decide('rebuild'); return document.getElementById('toast').textContent; });
-  check(/connected side, carried across the gap/.test(trip), `at the outpost, a patch rides the next trip: ${JSON.stringify(trip)}`);
+  check(/Case update: Some teams left runAsNonRoot/.test(t) && !/Case file · from/.test(t), 'level 1-2 has a case update, not the full case file');
+
+  // ---- the fix step: open the crate, tap the wrong line, pick the safe value ----
+  const fixAt = (kind, bad) => ev((kind, bad) => { hideCard(); S.mode = 'play'; S.streak = 0; const c = makeCrate(kind); Object.assign(c.bad, bad || {}); c.trap = null; c.x = ARCH_X; S.crates = [c]; decide('rebuild'); return S.mode; }, kind, bad);
+  const opened = await fixAt('root');
+  const f1 = await ev(() => ({ mode: S.mode, title: document.getElementById('cardTitle').textContent, lines: [...document.querySelectorAll('#card .spec button')].map((x) => x.textContent), hint: !!document.querySelector('#card .hint'), focus: !!document.activeElement.closest('.spec'), belt: S.crates[0].x }));
+  check(opened === 'fix' && f1.title === 'Tap the line that breaks the policy' && f1.lines.includes('runAsUser: 0') && !f1.hint, `↓ Fix opens the crate on its spec, with no line marked (${JSON.stringify(f1)})`);
+  check(f1.focus, 'a line has keyboard focus, so arrows and Enter work');
+  await p.screenshot({ path: `${out}/case-fix-line-1366.png` });
+  await wait(1200);
+  check(await ev((x) => S.mode === 'fix' && S.crates[0].x === x, f1.belt), 'the belt waits while you fix');
+  const wrongLine = async () => ev(() => { const want = fixLeft(S.fx.c), i = specLines(S.fx.c).findIndex((x) => !want.includes(x[1])); document.querySelectorAll('#card .spec button')[i].click(); return { note: document.querySelector('.qwhy')?.textContent, hint: !!document.querySelector('#card .spec .hint'), tries: S.fx.c.fixTries }; });
+  const w1 = await wrongLine();
+  check(/^That line is fine\./.test(w1.note) && !w1.hint, `tapping a fine line says so, and marks nothing yet (${w1.note})`);
+  const w2 = await wrongLine();
+  check(w2.hint && /The line to fix is marked/.test(w2.note) && w2.tries === 2, 'after two wrong taps the line to fix is marked');
+  await ev(() => solveFix());
+  const v1 = await ev(() => ({ title: document.getElementById('cardTitle').textContent, opts: [...document.querySelectorAll('#card .quiz button')].map((x) => x.textContent), line: document.querySelector('.specline')?.textContent }));
+  check(v1.title === 'Pick the safe value' && v1.opts.length === 3 && v1.line === 'runAsUser: 0' && v1.opts.every((t, i) => t.startsWith(`${i + 1}. `)), `then three values to choose from, numbered (${JSON.stringify(v1)})`);
+  await p.screenshot({ path: `${out}/case-fix-value-1366.png` });
+  const wv = await ev(() => { const i = S.fx.opts.findIndex((o) => !o.ok); document.querySelectorAll('#card .quiz button')[i].click(); return document.querySelector('.qwhy')?.textContent; });
+  check(/^Not that one\./.test(wv) && wv.length > 30, `a wrong value says why it’s wrong (${wv})`);
+  // Esc in the fix step asks whether to quit; Esc again (or Keep playing) goes back to the same step
+  await p.keyboard.press('Escape'); await wait(100);
+  const pz = await ev(() => ({ mode: S.mode, title: document.getElementById('cardTitle').textContent }));
+  await p.keyboard.press('Escape'); await wait(100);
+  const back2 = await ev(() => ({ mode: S.mode, kind: cardKind, title: document.getElementById('cardTitle').textContent }));
+  check(pz.mode === 'quit' && back2.mode === 'fix' && back2.kind === 'fix' && back2.title === 'Pick the safe value', `Esc in the fix step offers to quit, and going back returns to the same step (${JSON.stringify({ pz, back2 })})`);
+  // the number keys pick a value
+  const rightKey = await ev(() => S.fx.opts.findIndex((o) => o.ok) + 1);
+  const before = await ev(() => S.score);
+  await p.keyboard.press(String(rightKey)); await wait(100);
+  const done1 = await ev(() => ({ mode: S.mode, toast: document.getElementById('toast').textContent, choice: S.crates[0].choice, rebuilt: S.crates[0].rebuilt, misses: S.misses.length, last: S.misses[S.misses.length - 1] }));
+  const after = await ev(() => S.score);
+  check(done1.mode === 'play' && done1.choice === 'allow' && done1.rebuilt && /Fixed: it now runs as an ordinary user/.test(done1.toast), `pressing ${rightKey} picks the safe value: the crate ships fixed, and the toast says what the fix did (${done1.toast})`);
+  check(after - before === 50, `a fix that took three wrong tries still scores, but less (${after - before})`);
+  check(done1.last && done1.last.second === true && /runAsUser/.test(done1.last.evidence + done1.last.why + done1.last.right), `the wrong value is on the list of calls to look at again (${JSON.stringify(done1.last)})`);
+  // a clean first-time fix scores full points; two broken lines take two fixes
+  await fixAt('root'); await ev(() => solveAll());
+  check(await ev(() => S.mode === 'play' && S.score > 0), 'a fix right first time goes straight back to the belt');
+  await ev(() => { newGame(false, WORLDS[1].levels, 1); S.level = 3; });
+  await fixAt('hostpath', { root: true });
+  const two = await ev(() => { const n = []; for (let i = 0; i < 6 && S.mode === 'fix'; i++) { n.push(S.fx.stage + (S.fx.note ? '*' : '')); solveFix(); } return { n, mode: S.mode }; });
+  check(two.mode === 'play' && two.n.join() === 'line,value,line*,value', `two broken lines: fix one, the card says another is left, fix the second (${two.n})`);
+  // ↓ on a node tool that needs the host doesn't open a fix: blocking was the call
+  await fixAt('job:priv');
+  check(await ev(() => S.mode === 'why' && /can’t make this safe/.test(document.getElementById('card').innerText)), 'a node tool that only works privileged can’t be fixed: ↓ there is a wrong call, with the reason');
+  await ev(() => whyDone());
 
   // ---- the case review after a level ----
   await ev(() => { newGame(false, WORLDS[0].levels, 0); S.level = 1; S.asked = {}; S.decisions = 4; S.correct = 4; S.score = 1000; S.mode = 'levelEnd'; levelEnd(); }); await wait(200);

@@ -26,8 +26,8 @@ const RULES = [
   ['// ================= brand: official Red Hat logos (reverse on dark, standard on light) =================',
    '// ================= brand: general edition, no logos ================='],
   ['<title>Gatekeeper · A Red Hat arcade game</title>', '<title>Gatekeeper · An open source arcade game</title>'],
-  ['<h2 class="sr">Gatekeeper, a Red Hat container supply-chain arcade game</h2>',
-   '<h2 class="sr">Gatekeeper, a container supply-chain arcade game</h2>'],
+  ['<h2 class="sr">Gatekeeper, a Red Hat pod security arcade game</h2>',
+   '<h2 class="sr">Gatekeeper, a pod security arcade game</h2>'],
   ['hold the top-left corner (where the Red Hat logo and the score are)', 'hold the top-left corner (where the score is)'],
 ];
 
