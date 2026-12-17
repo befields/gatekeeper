@@ -20,14 +20,14 @@ const OUT = path.join(ROOT, 'gatekeeper-open.html');
 
 // [match (string or RegExp), replacement]
 const RULES = [
-  // All official logos (Red Hat and product logos): drop the embedded SVGs.
-  [/const LOGOS = \{\n  rh: \[[^\n]*\n  tas: [^\n]*\n  acs: [^\n]*\n  ocp: [^\n]*\n  pipe: [^\n]*\n\};\nfunction logo\(k, cls, alt\) \{[^\n]*\}/,
+  // The official Red Hat logo: drop the embedded SVG.
+  [/const LOGOS = \{\n  rh: \[[^\n]*\n\};\nfunction logo\(k, cls, alt\) \{[^\n]*\}/,
    'const LOGOS = {};\nfunction logo() { return \'\'; } // general edition: no logos'],
   ['// ================= brand: official Red Hat logos (reverse on dark, standard on light) =================',
    '// ================= brand: general edition, no logos ================='],
   ['<title>Gatekeeper · A Red Hat arcade game</title>', '<title>Gatekeeper · An open source arcade game</title>'],
-  ['<h2 class="sr">Gatekeeper, a Red Hat pod security arcade game</h2>',
-   '<h2 class="sr">Gatekeeper, a pod security arcade game</h2>'],
+  ['<h2 class="sr">Gatekeeper, a Red Hat networking arcade game</h2>',
+   '<h2 class="sr">Gatekeeper, a networking arcade game</h2>'],
   ['hold the top-left corner (where the Red Hat logo and the score are)', 'hold the top-left corner (where the score is)'],
 ];
 

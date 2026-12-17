@@ -5,8 +5,7 @@ Thanks for helping. Small pull requests are easiest to review: one idea per pull
 ## Good ways to help
 
 - New cargo shapes and scenes
-- More rule levels for a world
-- Fact cards for more Red Hat products
+- More levels for a floor (IPv6, VLANs, NAT)
 - Translations
 
 ## Build and test
@@ -15,7 +14,7 @@ Open `gatekeeper.html` in a browser to play. `npm ci && npm test` runs the headl
 
 ## Two editions
 
-Edit only `gatekeeper.html`, then run `npm run brand` to rebuild the general edition, `gatekeeper-open.html`. Both editions must keep working: the Red Hat edition shows the official logos, the general one shows none.
+Edit only `gatekeeper.html`, then run `npm run brand` to rebuild the general edition, `gatekeeper-open.html`. Both editions must keep working: the Red Hat edition shows the official Red Hat logo, the general one shows none.
 
 ## House rules
 

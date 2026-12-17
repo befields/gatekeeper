@@ -6,7 +6,7 @@ const file = 'file://' + (process.env.GK_FILE || path.join(__dirname, '..', 'gat
 const out = path.join(__dirname, '..', 'shots'); fs.mkdirSync(out, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const fails = [];
-const fixHelper = require('./fix-helper.cjs');
+const playHelper = require('./play-helper.cjs');
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(what); };
 
 (async () => {
@@ -14,9 +14,9 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
   const errs = [];
   const p = await b.newPage(); p.on('pageerror', (e) => errs.push(String(e)));
   await p.setViewport({ width: 1366, height: 768 });
-  await p.evaluateOnNewDocument(fixHelper);
-  // a returning device that already did the practice crates: booth must still coach
-  await p.evaluateOnNewDocument(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('gatekeeper-proto', JSON.stringify({ theme: 'dark', sfx: false, coached: { 0: true, 1: true, 2: true, 3: true } })); } });
+  await p.evaluateOnNewDocument(playHelper);
+  // a returning device that already did the worked examples: booth must still coach
+  await p.evaluateOnNewDocument(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('gatekeeper-proto', JSON.stringify({ theme: 'dark', sfx: false, coached: { '1-1': true, '3-1': true, '4-1': true, '6-1': true } })); } });
   await p.goto(file + '?booth'); await wait(700);
   const ev = (fn, ...a) => p.evaluate(fn, ...a);
 
@@ -33,11 +33,11 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
 
   await p.keyboard.press('l'); await wait(200);
   check(await ev(() => theme === 'dark'), 'L doesn\'t switch the theme for visitors');
-  check(await ev(() => S.mode === 'intro' && S.coachQ.length > 0), 'any key starts a game, with the practice crate even on a returning device');
-  check(await ev(() => lvCount() === 5), 'booth level 1 is 5 crates');
-  check(await ev(() => S.run.map((l) => l.id).join() === '1-1,2-1,3-1,4-3' && S.counts.join() === '5,6,6,6'), 'the booth mix is the dock\'s 1-1, the rail yard\'s 2-1, the foundry\'s 3-1 and the outpost\'s 4-3 (5, 6, 6 and 6 crates)');
+  check(await ev(() => S.mode === 'intro' && S.coachQ.length > 0), 'any key starts a game, with the worked examples even on a returning device');
+  check(await ev(() => lvCount() === 5), 'booth level 1 is 5 parcels');
+  check(await ev(() => S.run.map((l) => l.id).join() === '1-1,3-1,4-1,6-1' && S.counts.join() === '5,6,6,6'), 'the booth mix is the Wire, the Router, the Port Gate and the Help Desk (5, 6, 6 and 6 parcels)');
 
-  check(await ev(() => document.getElementById('cardTitle').textContent === 'Three steps for every crate'), 'every visitor gets the three-step How to play card first');
+  check(await ev(() => document.getElementById('cardTitle').textContent === 'Three steps for every parcel'), 'every visitor gets the three-step How to play card first');
   await ev(() => [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Got it').click());
   // play level 1 right, then lose on purpose to reach the results
   await ev(() => [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Open the gate').click());
@@ -45,7 +45,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
   // input, as a visitor's taps would. Otherwise a slow runner can pass 45 s here and the "Still there?"
   // overlay comes up and later eats the tap on the attract screen.
   for (let i = 0; i < 1500; i++) {
-    const m = await ev(() => { lastInput = performance.now(); solveAll(); const c = current(); if (S.mode === 'play' && c && atScanner(c)) decide(S.level === 0 || c.coach ? needed(c) : needed(c) === 'allow' ? 'block' : 'allow'); const adv = () => { const why = [...document.querySelectorAll('#card button')].find((e) => e.textContent === 'Got it'); if (why) { cardSince = 0; why.click(); return; } if (S.rv) { const q = document.querySelector('.quiz button:not([disabled])'); if (q) { q.click(); return; } const n = [...document.querySelectorAll('#card .btns button')].find((x) => /Next question|Continue/.test(x.textContent)); if (n) { n.click(); return; } } const b = document.querySelector('.perk') || [...document.querySelectorAll('#card button')].find((e) => e.textContent === 'Open the gate'); if (b) b.click(); }; if (!document.getElementById('screen').hidden && S.mode !== 'over') adv(); return S.mode; });
+    const m = await ev(() => { lastInput = performance.now(); if (S.mode === 'play') playStep(S.level === 0 ? 'right' : 'wrong'); const adv = () => { const why = [...document.querySelectorAll('#card button')].find((e) => e.textContent === 'Got it'); if (why) { cardSince = 0; why.click(); return; } if (S.rv) { const q = document.querySelector('.quiz button:not([disabled])'); if (q) { q.click(); return; } const n = [...document.querySelectorAll('#card .btns button')].find((x) => /Next question|Continue/.test(x.textContent)); if (n) { n.click(); return; } } const b = document.querySelector('.perk') || [...document.querySelectorAll('#card button')].find((e) => e.textContent === 'Open the gate'); if (b) b.click(); }; if (!document.getElementById('screen').hidden && S.mode !== 'over') adv(); return S.mode; });
     if (m === 'over') break; await wait(80);
   }
   await wait(400); await ev(() => { lastInput = performance.now(); });
@@ -83,8 +83,8 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
   await ev(() => [...document.querySelectorAll('#card button')].find((x) => x.textContent.startsWith('Clear')).click());
   await ev(() => [...document.querySelectorAll('#card button')].find((x) => x.textContent.startsWith('Press again')).click());
   check(await ev(() => (JSON.parse(localStorage.getItem('gatekeeper-proto')).boothBoard || []).length === 0), 'clearing today\'s board needs two presses, then empties it');
-  await ev(() => [...document.querySelectorAll('#card button')].find((x) => x.textContent.startsWith('All worlds')).click());
-  check(await ev(() => store.allWorlds === true && unlocked(1)), 'staff can unlock every world (for a demo)');
+  await ev(() => [...document.querySelectorAll('#card button')].find((x) => x.textContent.startsWith('All floors')).click());
+  check(await ev(() => store.allWorlds === true && unlocked(1)), 'staff can unlock every floor (for a demo)');
   await ev(() => [...document.querySelectorAll('#card button')].find((x) => x.textContent.startsWith('Booth mode')).click());
   check(await ev(() => document.documentElement.dataset.booth === 'off' && getComputedStyle(document.getElementById('bTheme')).display !== 'none'), 'staff can turn booth mode off');
   await ev(() => [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Close').click()); await wait(150);

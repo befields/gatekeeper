@@ -1,5 +1,5 @@
 // The Arcade learning standard: you can only win by understanding, mistakes teach and come back,
-// every end screen teaches (win, loss or quit), and booth mode keeps the lesson.
+// every end screen teaches (win, loss or quit), booth mode keeps the lesson, and expert mode stays fair.
 const puppeteer = require('puppeteer-core');
 const path = require('path'), fs = require('fs');
 const file = 'file://' + (process.env.GK_FILE || path.join(__dirname, '..', 'gatekeeper.html'));
@@ -7,9 +7,8 @@ const out = path.join(__dirname, '..', 'shots'); fs.mkdirSync(out, { recursive: 
 const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const fails = [];
-const fixHelper = require('./fix-helper.cjs');
+const playHelper = require('./play-helper.cjs');
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(what); };
-const BUTTONISH = /←|→|↓|\bBlock\b|\bAllow\b|\bRebuild\b|\bFix\b|Kill pod|Next trip|\bPress\b/;
 
 (async () => {
   const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new' });
@@ -17,95 +16,70 @@ const BUTTONISH = /←|→|↓|\bBlock\b|\bAllow\b|\bRebuild\b|\bFix\b|Kill pod|
   const open = async (query, seed) => {
     const p = await b.newPage(); p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
     await p.setViewport({ width: 1366, height: 768 });
-    await p.evaluateOnNewDocument(fixHelper);
+    await p.evaluateOnNewDocument(playHelper);
     await p.evaluateOnNewDocument((s) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('gatekeeper-proto', JSON.stringify(s)); } }, seed);
     await p.goto(file + query); await wait(600); return p;
   };
-  const p = await open('?booth=off', { theme: 'dark', music: false, sfx: false, howSeen: true, cleared: { 0: true, 1: true, 2: true, 3: true } });
+  const p = await open('?booth=off', { theme: 'dark', music: false, sfx: false, howSeen: true, cleared: { 0: true, 1: true, 2: true, 3: true, 4: true } });
   const ev = (fn, ...a) => p.evaluate(fn, ...a);
   const card = () => ev(() => document.getElementById('card').innerText);
+  const openGate = () => ev(() => [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Open the gate').click());
 
   // ---- 2. says what you'll learn: the title, every level card, and the README ----
-  check(/You’ll learn to read a pod spec and say whether it may run/.test(await card()), 'the title screen says what you’ll learn');
+  check(/You’ll learn the seven layers from the bottom up/.test(await card()), 'the title screen says what you’ll learn');
   const learn = await ev(() => { const bad = []; for (let wi = 0; wi < WORLDS.length; wi++) { if ((WORLDS[wi].learn || []).length < 2 || WORLDS[wi].learn.length > 3) bad.push(`${WORLDS[wi].name}: ${WORLDS[wi].learn?.length} objectives`);
-    for (let li = 0; li < 4; li++) { newGame(false, WORLDS[wi].levels, wi); S.level = li; intro(); const t = document.getElementById('card').innerText; if (!t.includes(`In ${WORLDS[wi].name} you’ll learn to:`) || !WORLDS[wi].learn.every((x) => t.includes(x))) bad.push(`${L().id} card`); } } return { bad, lines: WORLDS.flatMap((w) => w.learn) }; });
-  check(learn.bad.length === 0, `every world has 2–3 objectives, shown on every level card ${learn.bad.join('; ')}`);
+    for (let li = 0; li < 4; li++) { newGame(false, WORLDS[wi].levels, wi); S.level = li; intro(); const t = document.getElementById('card').innerText; if (!t.includes(`On ${WORLDS[wi].name} you’ll learn to:`) || !WORLDS[wi].learn.every((x) => t.includes(x))) bad.push(`${L().id} card`); } } return { bad, lines: WORLDS.flatMap((w) => w.learn) }; });
+  check(learn.bad.length === 0, `every floor has 2–3 objectives, shown on every level card ${learn.bad.join('; ')}`);
   const norm = (t) => t.replace(/[’']/g, "'");
   const missingReadme = learn.lines.filter((l) => !norm(readme).includes(norm(l)));
-  check(missingReadme.length === 0, `README “What you’ll learn” lists every world objective ${missingReadme.join(' | ')}`);
+  check(missingReadme.length === 0, `README “What you’ll learn” lists every floor objective ${missingReadme.join(' | ')}`);
 
   // ---- 6. you can only win by understanding ----
-  // The legend is the policy, never a reading-to-button lookup; the coach asks instead of naming the button.
-  const legend = await ev(() => { const bad = []; for (let wi = 0; wi < WORLDS.length; wi++) { newGame(false, WORLDS[wi].levels, wi); for (let li = 0; li < 4; li++) { S.level = li; hud(); const t = document.getElementById('rules').innerText.replace('Esc: menu or quit', ''); bad.push(t); } } return bad; });
-  check(legend.every((t) => !BUTTONISH.test(t)) && legend.every((t) => /policy/i.test(t)), `the HUD legend states the policy and never names a button (${legend.find((t) => BUTTONISH.test(t)) || 'clean'})`);
-  const coach = await ev(() => WORLDS.flatMap((w) => w.levels.flatMap((l) => l.coach.map((c) => c.text))));
-  check(coach.every((t) => !BUTTONISH.test(t.replace(/<[^>]+>/g, '')) && /What would you do\?/.test(t)), `every practice crate asks “What would you do?” and names no button (${coach.find((t) => BUTTONISH.test(t.replace(/<[^>]+>/g, ''))) || 'clean'})`);
-  // The badge on each crate is a plain clipboard: one dark bar per spec line, the same on every crate, so it can't say which button.
-  const badge = await ev(() => { newGame(false, WORLDS[1].levels, 1); S.level = 3; S.mode = 'play'; hideCard(); const cols = new Set(), o = ctx.fillStyle; const seen = [];
-    const spy = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'fillStyle'); Object.defineProperty(ctx, 'fillStyle', { configurable: true, get() { return spy.get.call(this); }, set(v) { seen.push(v); spy.set.call(this, v); } });
-    for (const k of ['clean', 'priv', 'job:priv', 'hostpath', 'root']) { const c = makeCrate(k); c.x = ARCH_X - 80; seen.length = 0; drawBadge(c); seen.forEach((v) => cols.add(String(v).toLowerCase())); }
-    delete ctx.fillStyle; return [...cols]; });
-  check(badge.every((c) => ['#05070f', '#f4f1e6', '#9aa3b5', '#151b2b'].includes(c)), `every crate's badge is drawn in the same neutral colours (${badge.join(' ')})`);
-  // …and the bars are dark ink, easy to read on the pale clipboard (contrast with white of 7:1 or more)
-  const ink = await ev(() => { const lum = (h) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }; return 1.05 / (lum('#151b2b') + .05); });
-  check(ink >= 7, `badge bars are dark ink on a light clipboard: contrast ${ink.toFixed(1)}:1`);
-  // the crate under the scanner shows its badge at twice the size
-  const big = await ev(() => { newGame(false, WORLDS[0].levels, 0); S.mode = 'play'; hideCard(); const calls = []; const o = ctx.fillRect; ctx.fillRect = function (...a) { calls.push(a); return o.apply(this, a); };
-    const c = makeCrate('root'); c.x = ARCH_X; drawBadge(c); const at = calls.map((a) => a[2]); calls.length = 0; c.x = ARCH_X - 80; drawBadge(c); const away = calls.map((a) => a[2]); ctx.fillRect = o; return { at: at.slice(2), away: away.slice(2) }; });
-  check(big.at.length && big.at.every((w, i) => w === 2 * big.away[i]), `the badge on the crate at the scanner is doubled (${big.at} vs ${big.away})`);
-  // the fix step doesn't give the answer away: no line is marked until two wrong taps, and the safe value isn't always first
-  const fx = await ev(() => { const r = { marked: 0, first: 0, n: 40 }; for (let i = 0; i < r.n; i++) { startWorld(2); S.level = 2; hideCard(); S.mode = 'play'; const c = makeCrate(['capadd', 'capdrop', 'seccomp'][i % 3]); c.trap = null; c.x = ARCH_X; S.crates = [c]; decide('rebuild');
-    if (document.querySelector('#card .hint')) r.marked++; solveFix(); if (S.fx.opts[0].ok) r.first++; if (document.querySelector('#card .hint')) r.marked++; solveFix(); } return r; });
-  check(fx.marked === 0 && fx.first > 0 && fx.first < fx.n, `the fix step marks nothing up front, and the safe value moves around (${JSON.stringify(fx)})`);
-  // A bot that follows on-screen prompts (reading colour → button) can't win; with the old colour cues it would have.
-  const bot = await ev(() => {
-    const res = [];
-    for (let wi = 0; wi < WORLDS.length; wi++) for (let li = 0; li < 4; li++) {
-      newGame(false, WORLDS[wi].levels, wi); S.level = li; S.mode = 'play'; S.trips = L().trips ?? null;
-      let neutral = 0, coloured = 0, n = 0;
-      for (let i = 0; i < 300; i++) { const c = makeCrate(); const need = needed(c);
-        const play = () => { const cls = inspectKids(c, true).map((k) => k.className); return cls.some((x) => /\bbad\b/.test(x)) ? 'block' : cls.some((x) => /\bfix\b/.test(x)) ? 'rebuild' : 'allow'; };
-        if (play() === need) neutral++;
-        S.attract = true; if (play() === need) coloured++; S.attract = false; n++; }
-      res.push({ id: L().id, neutral: neutral / n, coloured: coloured / n });
-    }
-    return res;
-  });
-  check(bot.every((r) => r.neutral < 0.75), `following the on-screen prompts alone doesn’t win any level: best ${Math.max(...bot.map((r) => r.neutral)).toFixed(2)} (a star needs 0.75)`);
-  check(await ev(() => { newGame(false, WORLDS[0].levels, 0); S.mode = 'play'; const c = makeCrate('root'); c.trap = null; const t = inspectKids(c, true).map((k) => k.textContent).join(' '); return /runAsUser: 0/.test(t) && !/\broot\b/i.test(t); }), 'a root container reads runAsUser: 0, never the word root: you need to know user 0 is root');
-
-  // ---- 4. readings that mislead: every level with the rule gets one ----
+  // The label never names the chute: you read the label, then find its row.
+  const names = await ev(() => { const bad = []; for (const [wi, w] of WORLDS.entries()) for (const [li, lv] of w.levels.entries()) { newGame(false, w.levels, wi); S.level = li; S.mode = 'play';
+    for (let i = 0; i < 60; i++) { const c = makeCrate(); const n = chName(c.need); if (new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(c.plain.join(' '))) bad.push(`${lv.id} ${c.row}: “${c.plain.join(' · ')}” names ${n}`); } } return [...new Set(bad)]; });
+  check(names.length === 0, `no label names its own chute ${names.slice(0, 4).join('; ')}`);
+  // Pressing the same chute every time can't earn a star: each level's parcels are spread across its chutes.
+  const same = await ev(() => { const res = []; for (const [wi, w] of WORLDS.entries()) for (const [li, lv] of w.levels.entries()) { let worst = 0, sum = 0; const runs = 200;
+    for (let k = 0; k < runs; k++) { newGame(false, w.levels, wi); S.level = li; const prev = li > 0 ? w.levels[li - 1].rows : [], fresh = lv.boss ? [] : lv.rows.filter((r) => !prev.includes(r));
+      const all = [...fresh, ...makePlan(lv, lv.count - fresh.length, fresh)], tally = {}; for (const r of all) { const to = r === 'hboth' ? 'x' : ROWS[r].to; tally[to] = (tally[to] || 0) + 1; }
+      const share = Math.max(...Object.values(tally)) / all.length; sum += share; worst = Math.max(worst, share); }
+    res.push({ id: lv.id, mean: +(sum / runs).toFixed(2), worst: +worst.toFixed(2) }); } return res; });
+  const sameBad = same.filter((r) => r.mean >= 0.65);
+  check(sameBad.length === 0, `pressing one chute every time averages under 65% on every level, short of two stars (75%): highest ${JSON.stringify(same.reduce((a, r) => (r.mean > a.mean ? r : a)))}`);
+  // No chute lights up except on a worked example, and boss levels make you remember the general rows.
+  const lit = await ev(() => { const bad = []; for (const [wi, w] of WORLDS.entries()) for (const [li, lv] of w.levels.entries()) { newGame(false, w.levels, wi); S.level = li; intro(); hideCard(); S.mode = 'play'; S.coachQ = []; const c = makeCrate(); c.x = ARCH_X; S.crates = [c]; hud(); inspectPanel(); if (document.querySelector('.chute.glow')) bad.push(lv.id); } return bad; });
+  check(lit.length === 0, `no chute is lit for a parcel that isn’t a worked example ${lit.join(', ')}`);
+  const boss = await ev(() => { newGame(false, WORLDS[0].levels, 0); S.level = 3; intro(); hideCard(); S.mode = 'play'; renderTable(); return [...document.querySelectorAll('#table .trow')].map((x) => x.classList.contains('faded')).join(); });
+  check(boss === 'true,true,true,true,true', `a boss level starts with the general rows faded: you have to remember them (${boss})`);
+  // Tables that need careful reading: the first match wins, so some labels look like one row but belong to another.
   const traps = await ev(() => { const r = {};
-    for (const [wi, lvl, t] of [[0, 1, 'root0'], [2, 0, 'netbind'], [1, 1, 'ro'], [3, 2, 'oneoff'], [3, 1, 'b64']]) { newGame(false, WORLDS[wi].levels, wi); S.level = lvl; S.mode = 'play'; const c = makeCrate('trap:' + t); r[t] = needed(c); if (t === 'root0') r.rootTxt = inspectKids(c, true).map((k) => k.textContent).join(' '); }
-    const bad = []; for (let wi = 0; wi < WORLDS.length; wi++) for (let li = 0; li < 4; li++) { newGame(false, WORLDS[wi].levels, wi); S.level = li; intro(); if (trapsFor(L()).length && !Object.keys(S.trapAt).length) bad.push(L().id); }
-    r.bad = bad; return r; });
-  check(traps.root0 === 'rebuild' && traps.netbind === 'allow' && traps.ro === 'rebuild' && traps.oneoff === 'block' && traps.b64 === 'rebuild', `the misleading crates: runAsNonRoot true with user 0 is fixed, NET_BIND_SERVICE ships, a read-only hostPath is fixed, a one-letter-off registry is blocked, a base64 password is fixed (${JSON.stringify(traps)})`);
-  check(/runAsNonRoot: true/.test(traps.rootTxt) && /runAsUser: 0/.test(traps.rootTxt), `the contradictory spec reads “non-root” first: ${traps.rootTxt}`);
-  check(traps.bad.length === 0, `every level whose rules have a misleading case schedules one ${traps.bad.join(', ')}`);
+    newGame(false, WORLDS[0].levels, 0); S.level = 2; let c = makeCrate('far'); r.far = { need: c.need, label: c.plain.join(' · ') };
+    newGame(false, WORLDS[3].levels, 3); S.level = 2; c = makeCrate('scan'); r.scan = { need: c.need, label: c.plain.join(' · ') };
+    newGame(false, WORLDS[2].levels, 2); S.level = 1; c = makeCrate('r4'); r.r4 = { need: c.need, label: c.plain.join(' · ') };
+    newGame(false, WORLDS[5].levels, 5); S.level = 2; c = makeCrate('hboth'); r.hboth = { need: c.need, label: c.plain.join(' · ') };
+    const hdr = []; for (const [wi, w] of WORLDS.entries()) { newGame(false, w.levels, wi); S.level = 1; renderTable(); hdr.push(document.querySelector('#table .th').textContent); } r.hdr = hdr; return r; });
+  check(traps.far.need === 'fiber' && /Signal: electricity/.test(traps.far.label), `a copper signal on a long run goes to fiber: the 100 m row is above the electricity row (${traps.far.label})`);
+  check(traps.scan.need === 'block' && /To port: (22|443)/.test(traps.scan.label), `a scanner knocking on an open port is still blocked: the scanner row comes first (${traps.scan.label})`);
+  check(traps.r4.need === 'local' && /198\.51\.100\./.test(traps.r4.label), `198.51.100.64 to .127 goes Local, not Office: the most specific route wins (${traps.r4.label})`);
+  check(['hw', 'hs', 'hr', 'hp'].includes(traps.hboth.need) && traps.hboth.label.includes(' · '), `a ticket with two symptoms goes to the lower floor (${traps.hboth.label} → ${traps.hboth.need})`);
+  check(traps.hdr.every((h) => /first row that matches wins|most specific|first|lower floor|row/.test(h)) && traps.hdr[2] === 'Two rows match? The most specific one wins.', `every table says how to read it (${traps.hdr.join(' | ')})`);
 
-  // ---- the practice crate: asks, explains a wrong try, shows the answer only after two ----
+  // ---- the worked example: shows, then a wrong press only points back ----
   await ev(() => { store.coached = {}; startWorld(0); }); await wait(200);
-  await ev(() => { L().speed = 140; [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Open the gate').click(); });
+  await ev(() => { L().speed = 140; }); await openGate();
   await p.waitForFunction(() => { const c = current(); return c && atScanner(c) && c.coach; }, { timeout: 20000 });
-  const c1 = await ev(() => { const k = document.getElementById('coach'), ctl = k.querySelector('.ctl'); const vis = ['bBlock', 'bRebuild', 'bAllow'].filter((id) => !document.getElementById(id).hidden && !document.getElementById(id).disabled).map((id) => document.getElementById(id).firstChild.textContent);
-    return { coach: k.textContent, ask: k.textContent.replace(ctl ? ctl.textContent : '', ''), ctl: ctl ? ctl.textContent : '', vis, glow: !!document.querySelector('.big.glow') }; });
-  check(/What would you do\?/.test(c1.ask) && !BUTTONISH.test(c1.ask) && !c1.glow, `the first practice crate asks, with no button singled out and none glowing: ${c1.ask}`);
-  check(c1.vis.length >= 2 && c1.vis.every((t) => c1.ctl.includes(t)), `the practice crate names every control on offer, equally: ${c1.ctl}`);
-  await ev(() => decide('block')); // the first crate is clean
-  const c2 = await ev(() => ({ coach: document.getElementById('coach').textContent, glow: !!document.querySelector('.big.glow'), still: !!current() && !current().choice }));
-  check(c2.still && /Not quite\. That spec was fine/.test(c2.coach) && /Try again/.test(c2.coach) && !c2.glow, `a wrong try explains why and asks again: ${c2.coach}`);
-  await ev(() => decide('block'));
-  const c3 = await ev(() => ({ coach: document.getElementById('coach').textContent, glow: document.querySelector('.big.glow')?.id }));
-  check(/The right call: Allow →/.test(c3.coach) && c3.glow === 'bAllow', `the second wrong try shows the answer (${c3.glow})`);
-  await ev(() => decide('allow'));
-  check(/^Right\./.test(await ev(() => document.getElementById('toast').textContent)), 'the right call on a practice crate explains why it was right');
+  const c1 = await ev(() => ({ coach: document.getElementById('coach').textContent, glow: document.querySelector('.chute.glow')?.dataset.ch, need: current().need, patience: document.querySelector('#patience').firstChild.style.width }));
+  check(/Watch first/.test(c1.coach) && c1.glow === c1.need && c1.patience === '0%', `the first parcel of a new row is a worked example with no timer: ${c1.coach}`);
+  await ev(() => { decide(wrongChute(current())); });
+  check(await ev(() => /The row says/.test(document.getElementById('coach').textContent) && S.shields === 5), 'a wrong press on a worked example points back at the row and costs nothing');
+  await ev(() => playStep());
+  check(/^Right\./.test(await ev(() => document.getElementById('toast').textContent)), 'the right chute on a worked example explains why it was right');
 
   // ---- 7. a mistake pauses the belt and holds a why card; 10. the miss comes back ----
-  await p.waitForFunction(() => { const c = current(); return c && atScanner(c) && c.coach; }, { timeout: 20000 });
-  await ev(() => { decide('rebuild'); solveAll(); }); // the root practice crate: open it and fix the line
-  await p.waitForFunction(() => { const c = current(); return c && atScanner(c) && !c.coach; }, { timeout: 20000 });
-  const miss = await ev(() => { const c = current(); c.bad.root = true; c.trap = null; const x = c.x; decide('allow'); return { mode: S.mode, x, card: document.getElementById('card').innerText, misses: S.misses.length, queued: S.comebackQ.length }; });
-  check(miss.mode === 'why' && /Breach/i.test(miss.card) && /Why it was risky/.test(miss.card) && /The right call: ↓ Fix/.test(miss.card), `a breach pauses play on a why card with the reason and the right call: ${JSON.stringify(miss.card.slice(0, 160))}`);
+  for (let i = 0; i < 400; i++) { const st = await ev(() => { const c = current(); if (c && atScanner(c)) { if (c.coach) { playStep(); return 'coach'; } return 'real'; } return 'wait'; }); if (st === 'real') break; await wait(60); }
+  const miss = await ev(() => { const c = current(); decide(wrongChute(c)); return { mode: S.mode, card: document.getElementById('card').innerText, misses: S.misses.length, queued: S.comebackQ.length, label: labelText(c) }; });
+  check(miss.mode === 'why' && /Wrong chute/i.test(miss.card) && /the table row/i.test(miss.card), `a wrong chute pauses play on a why card with the row and the reason: ${JSON.stringify(miss.card.slice(0, 160))}`);
   await p.screenshot({ path: `${out}/learning-why-1366.png` });
   const belt = await ev(() => S.crates.map((c) => Math.round(c.x)).join());
   await wait(5500);
@@ -116,80 +90,83 @@ const BUTTONISH = /←|→|↓|\bBlock\b|\bAllow\b|\bRebuild\b|\bFix\b|Kill pod|
   check(miss.misses === 1 && miss.queued === 1, 'the miss is recorded and queued to come back');
   let back = null;
   for (let i = 0; i < 600 && !back; i++) {
-    back = await ev(() => { solveAll(); const c = current(); if (S.mode === 'why') { whyDone(); return null; } if (c && atScanner(c)) { const id = c.missId; const txt = document.getElementById('irow').innerText; decide(needed(c)); solveAll(); if (id != null) return { id, txt, second: S.misses[0].second }; } return null; });
+    back = await ev(() => { const c = current(); if (S.mode === 'why') { whyDone(); return null; } if (c && atScanner(c)) { const id = c.missId; const txt = document.getElementById('irow').innerText, label = labelText(c); playStep(); if (id != null) return { id, txt, label, second: S.misses[0].second }; } return null; });
     if (!back) await wait(50);
   }
-  check(!!back && back.second === true && /Second try/i.test(back.txt) && /runAsUser: 0/.test(back.txt), `the missed crate came back in the same level for a second try, and the right call was recorded (${JSON.stringify(back)})`);
+  check(!!back && back.second === true && /Second try/i.test(back.txt) && back.label === miss.label, `the missed parcel came back in the same level with the same label for a second try (${JSON.stringify(back)})`);
   check(await ev(() => S.comebackQ.length === 0), 'nothing is left waiting to come back');
 
   // ---- stars count the case review ----
   const stars = await ev(() => { newGame(false, WORLDS[0].levels, 0); S.decisions = 4; S.correct = 4; S.rvAsked = 2; S.rvRight = 0; S.reviewed = true; S.mode = 'levelEnd'; levelEnd(); return document.querySelector('.stars').getAttribute('aria-label'); });
-  check(stars === '1 of 3 stars', `perfect calls but a missed review is not a three-star level (${stars})`);
+  check(stars === '1 of 3 stars', `perfect chutes but a missed review is not a three-star level (${stars})`);
 
   // ---- 5. lose on purpose in the first level: the end screen still teaches ----
   await ev(() => { store.coached = { '1-1': true }; startWorld(0); }); await wait(200);
-  await ev(() => { L().speed = 140; [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Open the gate').click(); });
-  for (let i = 0; i < 800; i++) { const m = await ev(() => { if (S.mode === 'why') { whyDone(); return S.mode; } const c = current(); if (S.mode === 'play' && c && atScanner(c)) { c.bad.root = true; c.trap = null; decide('allow'); } return S.mode; }); if (m === 'over') break; await wait(40); }
+  await ev(() => { L().speed = 140; }); await openGate();
+  for (let i = 0; i < 800; i++) { const m = await ev(() => { if (S.mode === 'why') { whyDone(); return S.mode; } playStep('wrong'); return S.mode; }); if (m === 'over') break; await wait(40); }
   await wait(300);
   const lost = await card();
-  check(/The city was breached/i.test(lost) && /You can now…/.test(lost) && /spot a container that runs as root/.test(lost), 'after a loss in level 1, the end screen says what you can now do');
-  check(/Calls to look at again/.test(lost) && /the right call was ↓ Fix/.test(lost) && /Why: it runs as user 0/.test(lost), 'it lists every miss with the right call and why');
-  check(/Next step:/.test(lost) && /Go deeper: the docs/.test(lost), 'it names the next step and the docs');
+  check(/The network went down/i.test(lost) && /You can now…/.test(lost) && /tell fiber, copper and Wi-Fi apart/.test(lost), 'after a loss in level 1, the end screen says what you can now do');
+  check(/Parcels to look at again/.test(lost) && /the right chute was/.test(lost) && /Why: /.test(lost), 'it lists every miss with the right chute and why');
+  check(/Next step:/.test(lost) && /Go deeper: the docs/.test(lost) && /Seven layers/.test(lost), 'it names the next step and the docs');
   await p.screenshot({ path: `${out}/learning-lost-1366.png`, fullPage: true });
 
   // ---- a quit teaches too ----
   await ev(() => { startWorld(0); }); await wait(150);
-  await ev(() => { L().speed = 140; [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Open the gate').click(); });
+  await ev(() => { L().speed = 140; }); await openGate();
   await p.waitForFunction(() => { const c = current(); return c && atScanner(c); }, { timeout: 20000 });
-  await ev(() => { const c = current(); c.bad = {}; c.claim = false; c.trap = null; decide('block'); });
+  await ev(() => playStep('wrong'));
   await ev(() => { if (S.mode === 'why') whyDone(); menu(true); [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Quit to main menu').click(); }); await wait(150);
   const quit = await card();
-  check(/You left the gate/i.test(quit) && /You can now…/.test(quit) && /That spec was fine/.test(quit) && /Next step:/.test(quit), 'quitting mid-level shows what you can now do, your misses and the next step');
+  check(/You left the tower/i.test(quit) && /You can now…/.test(quit) && /the right chute was/.test(quit) && /Next step:/.test(quit), 'quitting mid-level shows what you can now do, your misses and the next step');
   await ev(() => [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Main menu').click()); await wait(100);
   check(await ev(() => S.attract && document.getElementById('cardTitle').textContent === 'GATEKEEPER'), '…then goes to the main menu');
-  // a win names the next world
-  await ev(() => { newGame(false, WORLDS[0].levels, 0); S.level = 3; S.mode = 'play'; S.seen = { root: true, nonroot: true, escal: true }; S.got = { root: true, nonroot: true }; endGame(true); }); await wait(150);
+  // a win names the next floor
+  await ev(() => { newGame(false, WORLDS[0].levels, 0); S.level = 3; S.mode = 'play'; S.seen = { signal: true, link: true, distance: true }; S.got = { signal: true, link: true }; endGame(true); }); await wait(150);
   const won = await card();
-  check(/You can now…/.test(won) && /Next step: The Rail Yard/.test(won) && /none/.test(won), 'a win says what you can now do and names the next world');
+  check(/You can now…/.test(won) && /Next step: The Switch Room/.test(won) && /none/.test(won), 'a win says what you can now do and names the next floor');
+
+  // ---- expert mode: no worked examples, harder, still teaches ----
+  const ex = await ev(() => { store.expert = true; store.coached = {}; startWorld(1); const r = { coach: S.coachQ.length, shields: S.shields, card: document.getElementById('card').innerText }; store.expert = false; return r; });
+  check(ex.coach === 0 && ex.shields === 3 && /expert mode/.test(ex.card) && /On The Switch Room you’ll learn to:/.test(ex.card), `expert mode skips the worked examples and has 3 shields, but still shows the objectives (${JSON.stringify({ coach: ex.coach, shields: ex.shields })})`);
 
   // ---- 3. says how to play: a first-time player gets three steps before the first level, once ----
   const f = await open('?booth=off', { theme: 'dark', music: false, sfx: false });
   const fev = (fn, ...a) => f.evaluate(fn, ...a);
   await fev(() => startWorld(0)); await wait(150);
   const how = await fev(() => ({ title: document.getElementById('cardTitle').textContent, t: document.getElementById('card').innerText }));
-  check(how.title === 'Three steps for every crate' && /Read the pod spec/.test(how.t) && /Check your policy/.test(how.t) && /Make the call/.test(how.t) && /Allow →/.test(how.t) && /← Block/.test(how.t) && /↓ Fix/.test(how.t), 'a first-time player gets the three steps and the three buttons before the first level');
+  check(how.title === 'Three steps for every parcel' && /Read the label/.test(how.t) && /Find its row/.test(how.t) && /Press the chute/.test(how.t) && /don’t need to know anything about networks/.test(how.t), 'a first-time player gets the three steps before the first level, and is told no knowledge is needed');
   await fev(() => [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Got it').click()); await wait(100);
   const lvc = await fev(() => ({ open: [...document.querySelectorAll('#card button')].some((x) => x.textContent === 'Open the gate'), t: document.getElementById('card').innerText, seen: JSON.parse(localStorage.getItem('gatekeeper-proto')).howSeen }));
-  check(lvc.open && /Controls: ← Block · ↓ Fix · Allow →/.test(lvc.t) && lvc.seen === true, `Got it opens the level card, which lists the controls (${(lvc.t.match(/Controls:.*/) || [''])[0]})`);
+  check(lvc.open && /Chutes: 1 Fiber · 2 Copper · 3 Wi-Fi/.test(lvc.t) && lvc.seen === true, `Got it opens the level card, which lists the chutes (${(lvc.t.match(/Chutes:.*/) || [''])[0]})`);
   await fev(() => startWorld(0)); await wait(100);
-  check(await fev(() => document.getElementById('cardTitle').textContent !== 'Three steps for every crate'), 'the three steps show once, not every level');
+  check(await fev(() => document.getElementById('cardTitle').textContent !== 'Three steps for every parcel'), 'the three steps show once, not every level');
   await f.close();
 
-  // ---- 8. booth mode keeps the lesson: the key mistake, one check, the teaching end screen ----
+  // ---- 8. booth mode keeps the lesson: worked examples, one check, the teaching end screen ----
   const q = await open('?booth', { theme: 'dark', sfx: false });
   const bev = (fn, ...a) => q.evaluate(fn, ...a);
   await bev(() => startGame()); await wait(150);
-  check(await bev(() => document.getElementById('cardTitle').textContent === 'Three steps for every crate'), 'booth: every visitor gets the three steps first');
+  check(await bev(() => document.getElementById('cardTitle').textContent === 'Three steps for every parcel'), 'booth: every visitor gets the three steps first');
   await bev(() => [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Got it').click()); await wait(100);
-  const bt = await bev(() => { const r = {}; r.hints = hintsOn(); S.level = 0; intro(); r.trap0 = Object.values(S.trapAt); S.level = 3; intro(); r.trap3 = Object.values(S.trapAt); S.level = 0; intro(); r.learn = /you’ll learn to:/.test(document.getElementById('card').innerText); return r; });
-  check(!bt.hints && bt.learn, 'booth reads neutral evidence and shows the objectives on its level cards');
-  check(bt.trap0.includes('root0') && ['oneoff', 'b64'].some((t) => bt.trap3.includes(t)), `booth keeps the key mistakes: “non-root” with user 0 (${bt.trap0}) and a lookalike registry or an encoded password (${bt.trap3})`);
+  const bt = await bev(() => { const r = { coach: [] }; for (let i = 0; i < 4; i++) { S.level = i; intro(); r.coach.push(S.coachQ.length); } S.level = 0; intro(); r.learn = /you’ll learn to:/.test(document.getElementById('card').innerText); return r; });
+  check(bt.learn && bt.coach.every((n) => n >= 3), `booth shows the objectives and a worked example for every row of every level (${bt.coach})`);
   await bev(() => { lastInput = performance.now(); [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Open the gate').click(); L().speed = 140; });
-  for (let i = 0; i < 800; i++) { const m = await bev(() => { lastInput = performance.now(); if (S.mode === 'why') { whyDone(); return S.mode; } if (S.rv) return 'check'; const c = current(); if (S.mode === 'play' && c && atScanner(c)) { if (c.coach) { decide(needed(c)); solveAll(); } else { c.bad.root = true; c.trap = null; decide('allow'); } } return S.mode; }); if (m === 'check' || m === 'over') break; await wait(40); }
-  const chk = await bev(() => ({ rv: !!S.rv, t: document.getElementById('card').innerText, mode: S.mode, shields: S.shields, level: S.level, spawned: S.spawned }));
+  for (let i = 0; i < 800; i++) { const m = await bev(() => { lastInput = performance.now(); if (S.mode === 'why') { whyDone(); return S.mode; } if (S.rv) return 'check'; if (S.mode === 'levelEnd') { document.querySelector('.perk')?.click(); return S.mode; } if (S.mode === 'intro') { [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Open the gate')?.click(); L().speed = 140; return S.mode; } playStep('wrong'); return S.mode; }); if (m === 'check' || m === 'over') break; await wait(40); }
+  const chk = await bev(() => ({ rv: !!S.rv, t: document.getElementById('card').innerText, mode: S.mode, shields: S.shields }));
   check(chk.rv && /Case review · question 1 of 1/i.test(chk.t), `a booth loss still gets one check question before the results (${JSON.stringify({ ...chk, t: chk.t.slice(0, 80) })})`);
   await bev(() => { const qq = S.rv.qs[0]; document.querySelectorAll('.quiz button')[qq.opts.findIndex((o) => !o.ok)].click(); });
   await bev(() => { [...document.querySelectorAll('#card .btns button')].find((x) => /Next question|Continue/.test(x.textContent)).click(); });
   await bev(() => { const qq = S.rv && S.rv.qs[S.rv.i]; if (qq) { document.querySelectorAll('.quiz button')[qq.opts.findIndex((o) => o.ok)].click(); [...document.querySelectorAll('#card .btns button')].find((x) => /Continue/.test(x.textContent)).click(); } }); await wait(200);
   const boothEnd = await bev(() => ({ mode: S.mode, t: document.getElementById('card').innerText, osk: !!document.querySelector('.osk'), qr: document.querySelectorAll('#card .facts figure.qr svg').length }));
-  check(boothEnd.mode === 'over' && /You can now…/.test(boothEnd.t) && /the right call was ↓ Fix/.test(boothEnd.t) && /Case review:/.test(boothEnd.t) && /Next step:/.test(boothEnd.t), 'the booth end screen teaches: what you can do, the misses, the missed check question and the next step');
-  check(boothEnd.osk && boothEnd.qr === 4, 'and keeps the on-screen keyboard and the QR codes');
+  check(boothEnd.mode === 'over' && /You can now…/.test(boothEnd.t) && /the right chute was/.test(boothEnd.t) && /Case review:/.test(boothEnd.t) && /Next step:/.test(boothEnd.t), 'the booth end screen teaches: what you can do, the misses, the missed check question and the next step');
+  check(boothEnd.osk && boothEnd.qr === 4, `and keeps the on-screen keyboard and the QR codes (${boothEnd.qr})`);
   await q.screenshot({ path: `${out}/learning-booth-end-1366.png`, fullPage: true });
 
-  // phones: the why card and the end screen fit
+  // phones: the why card and the three-step card fit
   for (const [w, hh] of [[390, 844], [844, 390]]) for (const th of ['dark', 'light']) {
     await p.setViewport({ width: w, height: hh, isMobile: w < 600, hasTouch: true });
-    await ev((t) => { setTheme(t); buildSprites(); store.coached = { '1-1': true }; startWorld(0); S.mode = 'play'; hideCard(); const c = makeCrate('root'); c.trap = null; c.x = ARCH_X; S.crates = [c]; decide('allow'); }, th); await wait(200);
+    await ev((t) => { setTheme(t); buildSprites(); store.coached = { '1-1': true }; startWorld(0); S.mode = 'play'; hideCard(); const c = makeCrate('radio'); c.x = ARCH_X; S.crates = [c]; decide('fiber'); }, th); await wait(200);
     const o = await ev(() => { const r = document.getElementById('card').getBoundingClientRect(); return { sw: document.documentElement.scrollWidth, iw: innerWidth, fits: r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 }; });
     await p.screenshot({ path: `${out}/learning-why-${w}x${hh}-${th}.png` });
     check(o.sw <= o.iw && o.fits, `${w}×${hh} ${th}: the why card fits with no sideways scroll`);

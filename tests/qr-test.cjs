@@ -28,10 +28,10 @@ const reference = (text) => execFileSync('qrencode', ['-8', '-l', 'L', '-m', '0'
   check(await p.evaluate(() => QR.encode('x'.repeat(272)) === null), 'text too long for version 10 returns null instead of a broken code');
   // booth fact cards get one QR code per fact, with a caption
   await p.evaluate(() => { setBooth(true); }); 
-  const n = await p.evaluate(() => { const ul = factList(['scc', 'images', 'runtime']); return { lis: ul.querySelectorAll('li').length, qrs: ul.querySelectorAll('figure.qr svg path').length, links: ul.querySelectorAll('a').length }; });
+  const n = await p.evaluate(() => { const ul = factList(['osi', 'wire', 'route']); return { lis: ul.querySelectorAll('li').length, qrs: ul.querySelectorAll('figure.qr svg path').length, links: ul.querySelectorAll('a').length }; });
   check(n.lis === 3 && n.qrs === 3 && n.links === 0, `booth fact cards: ${n.qrs} QR codes for ${n.lis} facts, no outbound links`);
   await p.evaluate(() => { setBooth(false); });
-  const n2 = await p.evaluate(() => { const ul = factList(['pss']); return { qrs: ul.querySelectorAll('figure.qr').length, links: ul.querySelectorAll('a').length }; });
+  const n2 = await p.evaluate(() => { const ul = factList(['osi']); return { qrs: ul.querySelectorAll('figure.qr').length, links: ul.querySelectorAll('a').length }; });
   check(n2.qrs === 0 && n2.links === 1, 'outside booth mode the fact cards keep their links and show no QR codes');
   await b.close();
   check(!errs.length, `no page errors${errs.length ? ': ' + errs.join(' | ') : ''}`);

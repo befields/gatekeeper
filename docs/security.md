@@ -67,3 +67,13 @@ The booth-mode note above ("there is no PIN") is superseded by the staff PIN row
 | Randomness | The review picks and shuffles questions with `Math.random`, kept apart from the seeded generator that drives the crates, so the crate sequence is unchanged. |
 | Accessibility | Answers are real buttons in a labelled group; the first answer gets focus; a picked answer is marked with ✓ or ✗ as well as colour; the explanation is a `role="status"` region and is also spoken by the screen-reader announcer. Card focus no longer scrolls the card, and each card opens at its top, so a long case file is read from the start on short screens. |
 | Network | Still none. |
+
+## Addendum, 2026-12-16: the networking rebuild
+
+| Area | How it's handled |
+| --- | --- |
+| New content | Labels, wall-table rows, why cards, case files, help-desk tickets and review questions are fixed strings in the game, filled with numbers the game picks itself. Every address is a documentation address (RFC 5737, RFC 9542, example.com). Labels and table rows are built with `textContent`; the why card and the misses list pass their text through `esc()` before it goes into HTML. |
+| Logos | The four product logos the pod security version carried are gone; only the Red Hat logo remains in the Red Hat edition, and the general edition has none. |
+| New data at rest | One boolean in local storage, `expert` (off unless set to `true`, read with a strict comparison). Leaderboard entries can carry `expert: true`. The `hints` setting is no longer read. |
+| Links | The fact links (RFC Editor, ITU, IEEE 802, IANA, firewalld.org, kernel.org) open with `target="_blank" rel="noopener"` and become plain text with a QR code in booth mode. |
+| Network | Still none. |
