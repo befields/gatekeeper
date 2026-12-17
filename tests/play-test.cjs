@@ -98,19 +98,19 @@ const themeOnly = process.argv[3]; // with 'shots': 'dark' or 'light' to run hal
     if (!w1.cleared || !w1.cleared[0] || !w1.next || ['1-1', '1-2', '1-3', '1-B'].some((id) => w1.stars[id] !== 3)) errs.push('World 1 clear did not save stars, unlock World 2 or offer it: ' + JSON.stringify(w1));
     await p.screenshot({ path: `${out}/results-world1.png` });
     await clickText(p, 'Next: The Rail Yard'); await wait(200);
-    const yardFix = await p.evaluate(() => ({ scene: sceneNow(), hidden: document.getElementById('bRebuild').hidden }));
-    if (yardFix.scene !== 'yard' || !yardFix.hidden) errs.push('World 2 level 1 should be the rail yard with no Fix button: ' + JSON.stringify(yardFix));
+    const yardFix = await p.evaluate(() => ({ scene: sceneNow(), hidden: document.getElementById('bRebuild').disabled }));
+    if (yardFix.scene !== 'yard' || !yardFix.hidden) errs.push('World 2 level 1 should be the rail yard with the Fix button greyed out: ' + JSON.stringify(yardFix));
     for (let lv = 0; lv < 4; lv++) {
       await p.screenshot({ path: `${out}/intro-2-${lv + 1}.png` });
-      if (lv === 1) { const fx = await p.evaluate(() => ({ hidden: document.getElementById('bRebuild').hidden, text: document.getElementById('bRebuild').firstChild.textContent })); if (fx.hidden || fx.text !== '↓ Fix') errs.push('World 2 level 2 should show ↓ Fix: ' + JSON.stringify(fx)); }
+      if (lv === 1) { const fx = await p.evaluate(() => ({ hidden: document.getElementById('bRebuild').hidden || document.getElementById('bRebuild').disabled, text: document.getElementById('bRebuild').firstChild.textContent })); if (fx.hidden || fx.text !== '↓ Fix') errs.push('World 2 level 2 should show ↓ Fix: ' + JSON.stringify(fx)); }
       await playLevel(p, seen, lv === 2 ? `${out}/yard-play.png` : null);
       if (lv < 3) await p.evaluate(() => document.querySelector('.perk').click()); else await clickText(p, 'See your results');
       await wait(250);
     }
     if (!(await p.evaluate(() => [...document.querySelectorAll('#card button')].some((x) => x.textContent === 'Next: The Foundry')))) errs.push('World 2 clear did not offer World 3');
     await clickText(p, 'Next: The Foundry'); await wait(200);
-    const fdy = await p.evaluate(() => ({ scene: sceneNow(), mid: document.getElementById('bRebuild').hidden }));
-    if (fdy.scene !== 'foundry' || !fdy.mid) errs.push('World 3 level 1 should be the foundry with no Rebuild button: ' + JSON.stringify(fdy));
+    const fdy = await p.evaluate(() => ({ scene: sceneNow(), mid: document.getElementById('bRebuild').disabled }));
+    if (fdy.scene !== 'foundry' || !fdy.mid) errs.push('World 3 level 1 should be the foundry with the Rebuild button greyed out: ' + JSON.stringify(fdy));
     for (let lv = 0; lv < 4; lv++) {
       await p.screenshot({ path: `${out}/intro-3-${lv + 1}.png` });
       if (lv === 2) { const nf = await p.evaluate(() => { const c = { rules: ['prov', 'sbom', 'cve', 'nofix'], prov: true, sbom: true, cve: 9.5, fixable: false }; const d = { ...c, fixable: true }; return [needed(c), needed(d), document.getElementById('bRebuild').textContent]; }); if (nf.join() !== 'block,rebuild,↓ Rebuildrebuild in the pipeline') errs.push('no-fix rule wrong: ' + nf); }

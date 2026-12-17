@@ -41,8 +41,18 @@ const BUTTONISH = /←|→|↓|\bBlock\b|\bAllow\b|\bRebuild\b|\bFix\b|Kill pod|
   // Badge icons in play are one neutral colour: no icon colour can say which button.
   const icons = await ev(() => { const bad = []; for (const k in ICONS) { const cv = SPRN[k], d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, cols = new Set();
     for (let i = 0; i < d.length; i += 4) if (d[i + 3]) cols.add(`${d[i]},${d[i + 1]},${d[i + 2]}`);
-    const N = theme === 'dark' ? '132,146,176' : '86,96,122'; for (const c of cols) if (c !== N && c !== '5,7,15' && c !== '255,255,255') bad.push(`${k}:${c}`); } return bad; });
+    const N = '21,27,43'; for (const c of cols) if (c !== N && c !== '5,7,15' && c !== '255,255,255') bad.push(`${k}:${c}`); } return bad; });
   check(icons.length === 0, `every badge icon in play is drawn in one neutral colour (${icons.slice(0, 4).join(' ')})`);
+  // …and that colour is dark ink, easy to read on the white icon chips and pale badge labels (contrast with white of 7:1 or more)
+  const ink = await ev(() => { const lum = (h) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }; return 1.05 / (lum('#151b2b') + .05); });
+  check(ink >= 7, `badge icons are dark ink on a light label: contrast ${ink.toFixed(1)}:1`);
+  // the crate under the scanner shows its badge at twice the size
+  const big = await ev(() => { newGame(false, WORLDS[0].levels, 0); S.mode = 'play'; hideCard(); const calls = []; const o = ctx.drawImage; ctx.drawImage = function (...a) { calls.push(a); return o.apply(this, a); };
+    const c = makeCrate('sign'); c.x = ARCH_X; drawBadge(c); const at = calls.map((a) => a[3]); calls.length = 0; c.x = ARCH_X - 80; drawBadge(c); const away = calls.map((a) => a[3]); ctx.drawImage = o; return { at, away }; });
+  check(big.at.length && big.at.every((w, i) => w === 2 * big.away[i]), `the badge on the crate at the scanner is doubled (${big.at} vs ${big.away})`);
+  // level 1 keeps the yellow button on screen, greyed out, and ↓ says why
+  const mid = await ev(() => { startWorld(0); hideCard(); S.mode = 'play'; hud(); const b = document.getElementById('bRebuild'); const r = { hidden: b.hidden, disabled: b.disabled, txt: b.textContent }; S.crates = [Object.assign(makeCrate('sign'), { x: ARCH_X })]; decide('rebuild'); r.toast = document.getElementById('toast').textContent; r.decided = !!S.crates[0].choice; return r; });
+  check(!mid.hidden && mid.disabled && /nothing here can be fixed/.test(mid.txt) && /Nothing in this level can be fixed/.test(mid.toast) && !mid.decided, `level 1 shows the yellow button greyed out, and ↓ explains instead of acting (${mid.txt} / ${mid.toast})`);
   // A bot that follows on-screen prompts (reading colour → button) can't win; with the old colour cues it would have.
   const bot = await ev(() => {
     const res = [];
@@ -75,7 +85,7 @@ const BUTTONISH = /←|→|↓|\bBlock\b|\bAllow\b|\bRebuild\b|\bFix\b|Kill pod|
   await ev(() => { store.coached = {}; startWorld(0); }); await wait(200);
   await ev(() => { L().speed = 140; [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Open the gate').click(); });
   await p.waitForFunction(() => { const c = current(); return c && atScanner(c) && c.coach; }, { timeout: 20000 });
-  const c1 = await ev(() => { const k = document.getElementById('coach'), ctl = k.querySelector('.ctl'); const vis = ['bBlock', 'bRebuild', 'bAllow'].filter((id) => !document.getElementById(id).hidden).map((id) => document.getElementById(id).firstChild.textContent);
+  const c1 = await ev(() => { const k = document.getElementById('coach'), ctl = k.querySelector('.ctl'); const vis = ['bBlock', 'bRebuild', 'bAllow'].filter((id) => !document.getElementById(id).hidden && !document.getElementById(id).disabled).map((id) => document.getElementById(id).firstChild.textContent);
     return { coach: k.textContent, ask: k.textContent.replace(ctl ? ctl.textContent : '', ''), ctl: ctl ? ctl.textContent : '', vis, glow: !!document.querySelector('.big.glow') }; });
   check(/What would you do\?/.test(c1.ask) && !BUTTONISH.test(c1.ask) && !c1.glow, `the first practice crate asks, with no button singled out and none glowing: ${c1.ask}`);
   check(c1.vis.length >= 2 && c1.vis.every((t) => c1.ctl.includes(t)), `the practice crate names every control on offer, equally: ${c1.ctl}`);
@@ -107,7 +117,7 @@ const BUTTONISH = /←|→|↓|\bBlock\b|\bAllow\b|\bRebuild\b|\bFix\b|Kill pod|
     back = await ev(() => { const c = current(); if (S.mode === 'why') { whyDone(); return null; } if (c && atScanner(c)) { const id = c.missId; const txt = document.getElementById('irow').innerText; decide(needed(c)); if (id != null) return { id, txt, second: S.misses[0].second }; } return null; });
     if (!back) await wait(50);
   }
-  check(!!back && back.second === true && /Second try/i.test(back.txt) && /unsigned/.test(back.txt), `the missed crate came back in the same level for a second try, and the right call was recorded (${JSON.stringify(back)})`);
+  check(!!back && back.second === true && /Second try/i.test(back.txt) && /not signed/.test(back.txt), `the missed crate came back in the same level for a second try, and the right call was recorded (${JSON.stringify(back)})`);
   check(await ev(() => S.comebackQ.length === 0), 'nothing is left waiting to come back');
 
   // ---- stars count the case review ----
