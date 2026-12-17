@@ -43,6 +43,8 @@ Every fact the game states is listed in [`docs/facts.md`](docs/facts.md) with th
 
 ## 🎮 How to play
 
+Every crate is three steps: **read the scanner** (the panel under the belt says what it found), **check your policy** (listed at the bottom of the screen) and **make the call** with one of three buttons. A first-time player, and every visitor in booth mode, sees these three steps on a card before the first level; each level card lists its controls, and each practice crate names every button on offer, equally, without saying which one is right.
+
 | Move | Keys | Touch | When |
 | --- | --- | --- | --- |
 | Allow → | → or D | Allow button, swipe right | It meets every policy: ship it |
@@ -154,7 +156,7 @@ The tests drive the game in headless Chrome, one group per process, two groups a
 | `booth` | `tests/booth-test.cjs` | Booth mode as a visitor and as staff: the attract screen, any key to play, the four-level mix, the on-screen keyboard, today's board, QR codes on the fact cards, the idle reset, the locked controls and the staff menu |
 | `settings` | `tests/settings-test.cjs` | The Sound card and its volumes, Tab staying inside an open card, the staff PIN (set, confirm, wrong tries, lockout, re-lock), and a page where a permissions policy blocks gamepads (no errors, the game keeps running) |
 | `cases` | `tests/case-test.cjs` | Case files: every rule has a consequence, a fix step and two review questions; the case file and case updates; neutral readings after the practice crate and colour hints in Settings; what a breach did and why; what a rebuild or a trip does; the case review (right and wrong answers, points, focus, the result on the level card and results card, off in Settings, one question in booth mode); phones in dark and light |
-| `learning` | `tests/learning-test.cjs` | The learning standard: objectives on the title, every level card and in this README; the legend and practice crates never name a button; badge icons in one neutral colour; a bot that follows on-screen prompts can't win any level (while the old colour cues would have); the misleading crates; a wrong practice try explains, the second shows the answer; a mistake holds a why card for over 5 s with the belt stopped; the missed crate comes back in the same level; the review counts toward stars; a loss, a quit and a win each end on a teaching screen; booth keeps the key mistakes, one check and the teaching end screen; phones in dark and light |
+| `learning` | `tests/learning-test.cjs` | The learning standard: objectives on the title, every level card and in this README; a first-time player gets the three-step How to play card once (every visitor in booth mode), and it fits on phones; level cards list the controls; the legend never names a button, and practice crates ask without singling one out while naming every control on offer; badge icons in one neutral colour; a bot that follows on-screen prompts can't win any level (while the old colour cues would have); the misleading crates; a wrong practice try explains, the second shows the answer; a mistake holds a why card for over 5 s with the belt stopped; the missed crate comes back in the same level; the review counts toward stars; a loss, a quit and a win each end on a teaching screen; booth keeps the key mistakes, one check and the teaching end screen; phones in dark and light |
 | `qr` | `tests/qr-test.cjs` | The QR encoder matches `qrencode` module for module for every doc link and for every size from version 1 to 10 |
 
 ```bash
