@@ -1,24 +1,26 @@
 # AGENTS.md
 
-Instructions for AI coding agents (and the people using them) working on **Gatekeeper**: an arcade game about the container supply chain, in one offline HTML file.
+Instructions for AI coding agents (and the people using them) working on **Gatekeeper: Lumen Bay**: a 3D arcade game about networking, from the cable to the firewall, in one offline HTML file.
 
 Read `CONTRIBUTING.md` too; everything there applies. If the two ever disagree, the stricter rule wins.
 
 ## Project
 
-- Source: `gatekeeper.html`.
-- `gatekeeper-open.html`, the general edition, is built from it by `npm run brand`. Never edit it by hand.
+- Source: `src/` (ES modules, the page, fonts and logo), bundled with three.js by `tools/build.mjs`; the general edition is made by `tools/brand.cjs`.
+- `gatekeeper.html` (Red Hat edition) and `gatekeeper-open.html` (general edition) are built by `npm run build`. Rebuild them and commit them with your change; never edit them by hand.
+- Every fact the game states has its source in `src/facts.js` and in `docs/facts.md`. Test groups, the architecture and the repo layout are in `docs/development.md`.
 
 ```bash
 npm ci
-npm run brand   # rebuilds gatekeeper-open.html
-npm test        # every test group, Red Hat edition
+npm run build       # src/ → gatekeeper.html, then gatekeeper-open.html
+npm test            # every test group, Red Hat edition
+npm run test:sim    # the network simulator alone, in Node (no browser)
 GK_FILE="$PWD/gatekeeper-open.html" npm test   # the same groups on the general edition
 ```
 
-Node.js 22 or later. The browser tests use Google Chrome; set `CHROME_PATH` if it is not at `/usr/bin/google-chrome`. The tests are heavy, so run one group at a time on a small machine.
+Node.js 22 or later. The browser tests use Google Chrome; set `CHROME_PATH` if it is not at `/usr/bin/google-chrome`. The `qr` group also needs `qrencode`. The tests are heavy, so run one group at a time on a small machine (`node tests/run-all.cjs <group>`).
 
-**Editions.** Both editions must keep working. The Red Hat edition shows the official logos; the general edition shows none. CI runs every test group on both.
+**Editions.** Both editions must keep working. The Red Hat edition shows the official Red Hat logo and Red Hat product names; the general edition shows no logo and uses community names (`NAMES` in `src/facts.js`). CI runs every test group on both.
 
 **House rules.** See "House rules" in `CONTRIBUTING.md`: one offline file, no network calls, tracking or external scripts; keyboard, touch, light and dark modes and reduced motion keep working.
 
