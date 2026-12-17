@@ -1012,7 +1012,7 @@ function pinKey(k) {
 function staffClose() { clearArmed = false; staffOpen = false; hideCard(); if (!S || !S.level || !$('play').offsetParent) title(); }
 function setPin(err = '') {
   pinPad('Choose a PIN', 'Pick 4 digits for the booth settings, and write them down: without the PIN, the only way back in is clearing this browser’s data for the game.', (p1) => {
-    pinPad('Enter it again', 'Type the same 4 digits again.', (p2) => { if (p1 !== p2) { setPin('Those didn’t match. Try again.'); return true; } const salt = Math.random().toString(36).slice(2, 10); store.staffPin = { salt, hash: pinHash(p2, salt) }; save(); say('Staff PIN set'); staff(); return true; }, staff);
+    pinPad('Enter it again', 'Type the same 4 digits again.', (p2) => { if (p1 !== p2) { setPin('Those didn’t match. Try again.'); return true; } const salt = [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, '0')).join(''); store.staffPin = { salt, hash: pinHash(p2, salt) }; save(); say('Staff PIN set'); staff(); return true; }, staff);
     return true; }, staff, err);
 }
 function staff() {

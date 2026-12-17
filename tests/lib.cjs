@@ -18,8 +18,10 @@ async function page(b, store = {}, { q = '', w = 1366, h = 800, media = [] } = {
   p.on('pageerror', (e) => p.errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') p.errs.push(m.text()); });
   await p.setViewport({ width: w, height: h });
   if (media.length) await p.emulateMediaFeatures(media);
-  await p.evaluateOnNewDocument((s) => { if (sessionStorage.getItem('gk-init')) return; sessionStorage.setItem('gk-init', '1'); if (s) localStorage.setItem('gatekeeper-lumen-bay', JSON.stringify(s)); else localStorage.removeItem('gatekeeper-lumen-bay'); }, store === null ? null : { music: false, sfx: false, motion: 'paused', ...store });
-  await p.goto(url(q)); await ready(p);
+  // Seed the saved state before the game's first load only: the script is removed once the page is up,
+  // so a reload keeps whatever the game saved (it doesn't depend on sessionStorage surviving a reload).
+  const seed = await p.evaluateOnNewDocument((s) => { if (s) localStorage.setItem('gatekeeper-lumen-bay', JSON.stringify(s)); else localStorage.removeItem('gatekeeper-lumen-bay'); }, store === null ? null : { music: false, sfx: false, motion: 'paused', ...store });
+  await p.goto(url(q)); await p.removeScriptToEvaluateOnNewDocument(seed.identifier); await ready(p);
   return p;
 }
 // Click the button in the open card whose text matches.

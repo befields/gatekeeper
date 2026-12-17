@@ -11,9 +11,12 @@ const { browser, page, wait, check, clickCard, cardText, SOLVE, done } = require
   check(await p.evaluate(() => GK.S.kind === 'booth' && GK.S.list.join() === '1-1,3-1,5-1,8-1'), 'the booth run is four short levels: cables, addresses, ports, the Gate');
   await clickCard(p, /^Go$/); await wait(100);
   // idle: a countdown after 45 s, back to the start after 55 s
-  await p.evaluate(() => GK.idle(46)); await wait(300);
+  await p.evaluate(() => GK.idle(46));
+  await p.waitForFunction(() => !document.getElementById('idle').hidden, { timeout: 5000 }).catch(() => {});
   check(await p.evaluate(() => !document.getElementById('idle').hidden), 'after 45 s idle a countdown appears');
-  await p.evaluate(() => GK.idle(56)); await wait(300);
+  await p.evaluate(() => GK.idle(56));
+  // the idle reset runs on the next animation frame, which a slow software-rendered frame can delay: wait for it
+  await p.waitForFunction(() => GK.S === null && /Tap to start|Tonight’s best/.test(document.getElementById('card').textContent), { timeout: 5000 }).catch(() => {});
   check(/Tap to start|Tonight’s best/.test(await cardText(p)) && await p.evaluate(() => GK.S === null), 'after 55 s idle the game goes back to the attract screen');
   // play the booth run through: the lesson survives booth mode
   await p.mouse.click(30, 300); await wait(100); await clickCard(p, /^Go$/);
