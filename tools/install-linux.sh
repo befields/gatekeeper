@@ -15,13 +15,13 @@ cat > "$apps/gatekeeper-game.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Gatekeeper
-GenericName=Container supply-chain arcade game
-Comment=A Red Hat arcade game: ship, rebuild or block container images before they reach the cluster
+GenericName=Networking arcade game
+Comment=A Red Hat arcade game: bring a dark city's network back, from the cable up
 Exec=$exec_line
 Icon=gatekeeper-game
 Terminal=false
 Categories=Game;ArcadeGame;
-Keywords=game;arcade;containers;security;Red Hat;supply chain;
+Keywords=game;arcade;networking;firewall;Ansible;Red Hat;
 DESKTOP
 cat > "$apps/gatekeeper-booth.desktop" <<DESKTOP
 [Desktop Entry]
