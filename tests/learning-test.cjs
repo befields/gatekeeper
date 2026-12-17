@@ -62,6 +62,7 @@ const { browser, page, wait, check, clickCard, cardText, done } = require('./lib
     const e = await page(b, {});
     const txt = await e.evaluate(async (how) => { GK.newRun('story'); GK.startLevel('1-1'); for (const a of GK.levelById('1-1').solution) GK.act(a); await GK.run(); await new Promise((r) => setTimeout(r, 50)); GK.S.hoursDone.add(1); GK.S.misses.push({ id: 'r1a' }); GK.end(how); return document.getElementById('card').textContent; }, how);
     check(/You can now/.test(txt) && /Worth another look/.test(txt) && /100 m/.test(txt) && /Next step/.test(txt) && /docs|Ansible|NetworkManager|Linux/.test(txt), `the ${how} end screen says what you can now do, what you missed with the answer, and the next step with docs`);
+    if (how !== 'won') check(/Next: Market Row: Switches, MAC addresses and VLANs\./.test(txt), `the ${how} end screen names the next hour with its topic as written (acronyms kept)`);
     await e.close();
   }
   // 5. how to play: from the title and from pause
