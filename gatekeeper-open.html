@@ -37,6 +37,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelate
 @keyframes fade{from{opacity:1}to{opacity:0}}
 #coach{position:absolute;left:50%;top:6%;transform:translateX(-50%);width:min(92%,max(560px,40vw));background:var(--panel);border:2px solid var(--gold);border-radius:16px;padding:10px 14px;font-size:clamp(14px,1.25vw,28px);line-height:1.4;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 #coach[hidden]{display:none}
+#coach .ctl{display:block;margin-top:4px;font-size:.85em;color:var(--muted)}
+.card ol.steps{text-align:left;margin:10px 0 4px;padding-left:1.4em;line-height:1.45}
+.card ol.steps li{margin:4px 0}
 #coach b{color:var(--gold)}
 #bSlow{position:absolute;right:10px;bottom:10px;min-height:clamp(44px,2.8vw,64px);padding:0 12px;border-radius:12px;border:1px solid var(--gold);background:var(--panel);font-weight:700;font-size:clamp(14px,1vw,22px);cursor:pointer}
 #bSlow[disabled]{opacity:.45;cursor:default}
@@ -1298,10 +1301,12 @@ function flashMsg(t, secs = 1.6, kind = '') { flashText = t; msgT = secs; if (S 
 function pop(x, y, text, color) { const e = el('div', { class: 'pop', text }); e.style.left = ((x + OX) / VW * 100) + '%'; e.style.top = ((y + OY) / VH * 100) + '%'; e.style.color = color; $('pops').append(e); setTimeout(() => e.remove(), 1050); }
 function glow(act) { for (const [a, b] of [['block', 'bBlock'], ['rebuild', 'bRebuild'], ['allow', 'bAllow']]) $(b).classList.toggle('glow', a === act); }
 // The practice crate asks first. A wrong try explains why and asks again; the second wrong try shows the answer.
-function showCoach(c) { $('toast').hidden = true; S.coachNow = c; c.tries = 0; setPose('coach', 99); $('coach').innerHTML = c.coach.text; $('coach').hidden = false; glow(null); say($('coach').textContent); }
+function showCoach(c) { $('toast').hidden = true; S.coachNow = c; c.tries = 0; setPose('coach', 99); $('coach').innerHTML = c.coach.text + ctlLine(); $('coach').hidden = false; glow(null); say($('coach').textContent); }
+// Names every call on offer, equally, so the controls are clear without giving the answer.
+const ctlLine = () => `<span class="ctl">Press ${controls().map((t) => `<b>${t}</b>`).join(', ').replace(/, ([^,]*)$/, ' or $1')}.</span>`;
 function coachNudge(c, choice, need) {
   c.tries = (c.tries || 0) + 1; const want = actName(need), why = mistakeWhy(c, choice, need);
-  $('coach').innerHTML = `${c.coach.text}<br><span class="nudge">Not quite. ${esc(why)}</span> ${c.tries >= 2 ? `<b>The right call: ${want}.</b>` : '<b>Try again.</b>'}`;
+  $('coach').innerHTML = `${c.coach.text}${ctlLine()}<span class="nudge">Not quite. ${esc(why)}</span> ${c.tries >= 2 ? `<b>The right call: ${want}.</b>` : '<b>Try again.</b>'}`;
   if (c.tries >= 2) glow(need);
   say(`Not quite. ${why} ${c.tries >= 2 ? `The right call: ${want}.` : 'Try again.'}`); sfx(200, .1, 'triangle');
 }
@@ -1410,16 +1415,36 @@ function intro() {
   hud(); fitInspect(); $('coach').hidden = true; glow(null);
   if (!music.on() || music.scene() !== lv.scene) startMusic();
   const prev = S.level > 0 ? S.run[S.level - 1].rules : [], fresh = lv.rules.filter((r) => !prev.includes(r));
-  showCard((c) => c.append(
+  const card = () => showCard((c) => c.append(
     h('div', { class: 'kicker', text: S.counts ? `Level ${S.level + 1} of ${S.run.length} · ${w.name}` : `World ${lv.world + 1} · ${w.name} · ${lv.boss ? 'Boss level' : `Level ${S.level + 1} of ${S.run.length}`}` }),
     h('h2', { id: 'cardTitle', text: lv.title }),
     ...(!booth && !S.counts && S.level === 0 && w.case ? [h('div', { class: 'casefile' }, h('p', { class: 'from', text: `Case file · from: ${w.case.from}` }), html('p', {}, `<b>What happened:</b> ${w.case.situation}`), html('p', {}, `<b>Your orders:</b> ${w.case.orders}`))] : []),
     ...(!booth && lv.brief ? [html('p', { style: 'color:var(--text)' }, `<b>Case update:</b> ${lv.brief}`)] : []),
     learnBox(w),
     h('p', { text: lv.intro }),
-    html('p', { style: 'color:var(--text)' }, lv.boss ? `Boss level: every policy so far, faster, with more ${noun}s that break two at once.` : `New polic${fresh.length > 1 ? 'ies' : 'y'}: ${[...new Set(fresh.map((r) => POLICY[r]))].map((t) => `<b>${t}</b>`).join(' · ')}. The screen shows the policy, not the button: the call is yours.`),
+    html('p', { style: 'color:var(--text)' }, lv.boss ? `Boss level: every policy so far, faster, with more ${noun}s that break two at once.` : `New polic${fresh.length > 1 ? 'ies' : 'y'}: ${[...new Set(fresh.map((r) => POLICY[r]))].map((t) => `<b>${t}</b>`).join(' · ')}.`),
     h('p', { class: 'keys', text: `${lvCount()} ${noun}s · ${S.shields} shield${S.shields === 1 ? '' : 's'}${S.trips != null ? ` · ${S.trips} trips` : ''}${S.coachQ.length ? ` · the first ${noun} is a practice one` : ''}` }),
+    h('p', { class: 'keys ctlrow', text: `Controls: ${controls().join(' · ')} · Esc pause` }),
     h('div', { class: 'btns' }, btn('Open the gate', () => { hideCard(); S.mode = 'play'; hud(); say(`${lv.boss ? 'Boss level' : 'Level ' + (S.level + 1)}. ${lv.title}.`); }, 'cta'), btn('Quit', quitRun))));
+  // A first-time player (every visitor in booth mode) gets the three steps before the first level card.
+  if (S.level === 0 && !S.howShown && (booth || !store.howSeen)) { S.howShown = true; quickHow(card); } else card();
+}
+// The calls this level offers, as the buttons say them.
+const controls = (lv = L()) => ['← Block', ...(hasMid(lv) ? [WORDS(lv).btn[0]] : []), 'Allow →'];
+function quickHow(next) {
+  showCard((c) => c.append(
+    h('div', { class: 'kicker', text: 'How to play' }), h('h2', { id: 'cardTitle', text: 'Three steps for every crate' }),
+    h('ol', { class: 'steps' },
+      html('li', {}, '<b>Read the scanner.</b> Each crate stops under the arch; the panel below the belt says what the scanner found.'),
+      html('li', {}, '<b>Check your policy.</b> It’s listed at the bottom of the screen, for example “Only signed images run”.'),
+      html('li', {}, '<b>Make the call</b> with one of the big buttons:')),
+    h('div', { class: 'how' },
+      html('div', {}, '<span class="k" style="border-color:var(--teal)">Allow →<br><small>→ or D</small></span><span>It meets every policy: ship it.</span>'),
+      html('div', {}, '<span class="k" style="border-color:var(--gold)">↓ Rebuild<br><small>↓</small></span><span>It breaks a policy, and fixing it makes it safe: send it back. Its name changes with the world (Rebuild, Fix, Next trip, Kill pod).</span>'),
+      html('div', {}, '<span class="k" style="border-color:var(--red)">← Block<br><small>← or A</small></span><span>It breaks a policy, and nothing can make it safe: keep it out.</span>')),
+    h('p', { text: 'The first crate of each new policy is a practice one: it waits for you and explains. A wrong call pauses the belt and says why.' }),
+    h('p', { class: 'keys', text: 'Touch: tap the buttons, or swipe left (Block), right (Allow) or down. Esc pauses; How to play is in the menu.' }),
+    h('div', { class: 'btns' }, btn('Got it', () => { if (!booth) { store.howSeen = true; save(); } next(); }, 'cta'))), true, 'how');
 }
 // The world's objectives, on every level card.
 const learnBox = (w) => h('div', { class: 'learn' }, h('b', { text: `In ${w.name} you’ll learn to:` }), h('ul', {}, ...w.learn.map((t) => h('li', { text: t }))));

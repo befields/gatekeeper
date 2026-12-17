@@ -35,6 +35,8 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
   check(await ev(() => lvCount() === 5), 'booth level 1 is 5 crates');
   check(await ev(() => S.run.map((l) => l.id).join() === '1-1,1-2,2-1,3-1' && S.counts.join() === '5,6,6,6'), 'the booth mix is 1-1, 1-2, the rail yard\'s 2-1 and the foundry\'s 3-1 (5, 6, 6 and 6 crates)');
 
+  check(await ev(() => document.getElementById('cardTitle').textContent === 'Three steps for every crate'), 'every visitor gets the three-step How to play card first');
+  await ev(() => [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Got it').click());
   // play level 1 right, then lose on purpose to reach the results
   await ev(() => [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Open the gate').click());
   // The moves below go in through evaluate(), which the idle timer can't see, so each one also counts as

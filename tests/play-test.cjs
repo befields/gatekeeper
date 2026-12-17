@@ -11,7 +11,7 @@ const themeOnly = process.argv[3]; // with 'shots': 'dark' or 'light' to run hal
   const page = async (w, h, store) => {
     const p = await b.newPage(); p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
     await p.setViewport({ width: w, height: h });
-    await p.evaluateOnNewDocument((s) => localStorage.setItem('gatekeeper-proto', JSON.stringify(s)), store);
+    await p.evaluateOnNewDocument((s) => localStorage.setItem('gatekeeper-proto', JSON.stringify({ howSeen: true, ...s })), store);
     await p.goto(file); await wait(700); return p;
   };
   const overflow = async (p, tag) => { const m = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth, sh: document.documentElement.scrollHeight, ih: innerHeight })); if (m.sw > m.iw || m.sh > m.ih + 1) errs.push(`overflow ${tag} ${JSON.stringify(m)}`); };

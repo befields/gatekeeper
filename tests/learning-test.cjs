@@ -19,7 +19,7 @@ const BUTTONISH = /←|→|↓|\bBlock\b|\bAllow\b|\bRebuild\b|\bFix\b|Kill pod|
     await p.evaluateOnNewDocument((s) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('gatekeeper-proto', JSON.stringify(s)); } }, seed);
     await p.goto(file + query); await wait(600); return p;
   };
-  const p = await open('?booth=off', { theme: 'dark', music: false, sfx: false, cleared: { 0: true, 1: true, 2: true, 3: true } });
+  const p = await open('?booth=off', { theme: 'dark', music: false, sfx: false, howSeen: true, cleared: { 0: true, 1: true, 2: true, 3: true } });
   const ev = (fn, ...a) => p.evaluate(fn, ...a);
   const card = () => ev(() => document.getElementById('card').innerText);
 
@@ -75,8 +75,10 @@ const BUTTONISH = /←|→|↓|\bBlock\b|\bAllow\b|\bRebuild\b|\bFix\b|Kill pod|
   await ev(() => { store.coached = {}; startWorld(0); }); await wait(200);
   await ev(() => { L().speed = 140; [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Open the gate').click(); });
   await p.waitForFunction(() => { const c = current(); return c && atScanner(c) && c.coach; }, { timeout: 20000 });
-  const c1 = await ev(() => ({ coach: document.getElementById('coach').textContent, glow: !!document.querySelector('.big.glow') }));
-  check(/What would you do\?/.test(c1.coach) && !BUTTONISH.test(c1.coach) && !c1.glow, `the first practice crate asks, with no button named and none glowing: ${c1.coach}`);
+  const c1 = await ev(() => { const k = document.getElementById('coach'), ctl = k.querySelector('.ctl'); const vis = ['bBlock', 'bRebuild', 'bAllow'].filter((id) => !document.getElementById(id).hidden).map((id) => document.getElementById(id).firstChild.textContent);
+    return { coach: k.textContent, ask: k.textContent.replace(ctl ? ctl.textContent : '', ''), ctl: ctl ? ctl.textContent : '', vis, glow: !!document.querySelector('.big.glow') }; });
+  check(/What would you do\?/.test(c1.ask) && !BUTTONISH.test(c1.ask) && !c1.glow, `the first practice crate asks, with no button singled out and none glowing: ${c1.ask}`);
+  check(c1.vis.length >= 2 && c1.vis.every((t) => c1.ctl.includes(t)), `the practice crate names every control on offer, equally: ${c1.ctl}`);
   await ev(() => decide('block')); // the first crate is clean
   const c2 = await ev(() => ({ coach: document.getElementById('coach').textContent, glow: !!document.querySelector('.big.glow'), still: !!current() && !current().choice }));
   check(c2.still && /Not quite\. That image was clean/.test(c2.coach) && /Try again/.test(c2.coach) && !c2.glow, `a wrong try explains why and asks again: ${c2.coach}`);
@@ -138,10 +140,25 @@ const BUTTONISH = /←|→|↓|\bBlock\b|\bAllow\b|\bRebuild\b|\bFix\b|Kill pod|
   const won = await card();
   check(/You can now…/.test(won) && /Next step: The Rail Yard/.test(won) && /none/.test(won), 'a win says what you can now do and names the next world');
 
+  // ---- 3. says how to play: a first-time player gets three steps before the first level, once ----
+  const f = await open('?booth=off', { theme: 'dark', music: false, sfx: false });
+  const fev = (fn, ...a) => f.evaluate(fn, ...a);
+  await fev(() => startWorld(0)); await wait(150);
+  const how = await fev(() => ({ title: document.getElementById('cardTitle').textContent, t: document.getElementById('card').innerText }));
+  check(how.title === 'Three steps for every crate' && /Read the scanner/.test(how.t) && /Check your policy/.test(how.t) && /Make the call/.test(how.t) && /Allow →/.test(how.t) && /← Block/.test(how.t) && /↓ Rebuild/.test(how.t), 'a first-time player gets the three steps and the three buttons before the first level');
+  await fev(() => [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Got it').click()); await wait(100);
+  const lvc = await fev(() => ({ open: [...document.querySelectorAll('#card button')].some((x) => x.textContent === 'Open the gate'), t: document.getElementById('card').innerText, seen: JSON.parse(localStorage.getItem('gatekeeper-proto')).howSeen }));
+  check(lvc.open && /Controls: ← Block · Allow →/.test(lvc.t) && lvc.seen === true, `Got it opens the level card, which lists the controls (${(lvc.t.match(/Controls:.*/) || [''])[0]})`);
+  await fev(() => startWorld(0)); await wait(100);
+  check(await fev(() => document.getElementById('cardTitle').textContent !== 'Three steps for every crate'), 'the three steps show once, not every level');
+  await f.close();
+
   // ---- 8. booth mode keeps the lesson: the key mistake, one check, the teaching end screen ----
   const q = await open('?booth', { theme: 'dark', sfx: false });
   const bev = (fn, ...a) => q.evaluate(fn, ...a);
   await bev(() => startGame()); await wait(150);
+  check(await bev(() => document.getElementById('cardTitle').textContent === 'Three steps for every crate'), 'booth: every visitor gets the three steps first');
+  await bev(() => [...document.querySelectorAll('#card button')].find((x) => x.textContent === 'Got it').click()); await wait(100);
   const bt = await bev(() => { const r = {}; r.hints = hintsOn(); S.level = 1; intro(); r.trap = Object.values(S.trapAt); S.level = 3; intro(); r.trap3 = Object.values(S.trapAt); S.level = 0; intro(); r.learn = /you’ll learn to:/.test(document.getElementById('card').innerText); return r; });
   check(!bt.hints && bt.learn, 'booth reads neutral evidence and shows the objectives on its level cards');
   check(['near', 'edge'].some((t) => bt.trap.includes(t)) && bt.trap3.includes('laptop'), `booth keeps the key mistakes: a CVE near the line (${bt.trap}) and a signed laptop build (${bt.trap3})`);
@@ -164,6 +181,10 @@ const BUTTONISH = /←|→|↓|\bBlock\b|\bAllow\b|\bRebuild\b|\bFix\b|Kill pod|
     const o = await ev(() => { const r = document.getElementById('card').getBoundingClientRect(); return { sw: document.documentElement.scrollWidth, iw: innerWidth, fits: r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 }; });
     await p.screenshot({ path: `${out}/learning-why-${w}x${hh}-${th}.png` });
     check(o.sw <= o.iw && o.fits, `${w}×${hh} ${th}: the why card fits with no sideways scroll`);
+    await ev(() => { whyDone(); quickHow(() => {}); }); await wait(150);
+    const hw = await ev(() => { const c = document.getElementById('card'), r = c.getBoundingClientRect(), g = [...c.querySelectorAll('button')].find((x) => x.textContent === 'Got it'); return { sw: document.documentElement.scrollWidth, iw: innerWidth, fits: r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, focus: document.activeElement === g }; });
+    await p.screenshot({ path: `${out}/learning-how-${w}x${hh}-${th}.png` });
+    check(hw.sw <= hw.iw && hw.fits && hw.focus, `${w}×${hh} ${th}: the three-step card fits with no sideways scroll, Got it focused`);
   }
 
   check(errs.length === 0, `no page errors ${errs.join(' | ')}`);
