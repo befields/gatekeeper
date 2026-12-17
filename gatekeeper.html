@@ -48,6 +48,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelate
 .big small{font-weight:600;font-size:clamp(12px,.85vw,18px);color:var(--muted)}
 #bBlock{background:var(--redbg);border-color:var(--red)}
 #bRebuild{background:var(--goldbg);border-color:var(--gold)}
+#bRebuild:disabled{opacity:.4;cursor:not-allowed;filter:grayscale(.6)}
 #bAllow{background:var(--tealbg);border-color:var(--teal)}
 .big[hidden]{display:none}
 .big.glow{animation:glow 1.2s ease-in-out infinite;box-shadow:0 0 0 4px var(--gold)}
@@ -57,7 +58,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelate
 #inspect{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 12px;display:flex;flex-direction:column;gap:6px}
 #inspect .row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;align-content:center;font-size:clamp(14px,1.1vw,24px);min-height:2.3em}
 @media (max-width:900px){#inspect .row{min-height:4.4em}}
-.tag{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);font-weight:700;font-size:clamp(13px,1vw,22px)}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);font-weight:700;font-size:clamp(15px,1.25vw,26px)}
 .tag.bad{color:var(--red);border-color:var(--red)}
 .tag.good{color:var(--ok);border-color:var(--ok)}
 .tag.fix{color:var(--gold);border-color:var(--gold)}
@@ -352,7 +353,7 @@ function buildSprites() {
   SPR.bexg = sprite(['..g..','..g..','..g..','..g..','.....','..g..'], { g:P.goldD });
   SPR.bok = sprite(['.....','....o','...o.','o.o..','.o...','.....'], { o:'#1d9a55' });
   for (const k in ICONS) SPR[k] = sprite(ICONS[k], m);
-  const N = theme === 'dark' ? '#8492b0' : '#56607a', mn = { ...m, c: N, C: N, r: N, g: N, m: N, o: N };
+  const N = '#151b2b', mn = { ...m, c: N, C: N, r: N, g: N, m: N, o: N };
   for (const k in ICONS) SPRN[k] = sprite(ICONS[k], mn);
 }
 buildSprites();
@@ -691,7 +692,7 @@ function whyCard(kind, head, line, right) {
 function whyDone() { if (!S || S.mode !== 'why') return; hideCard(); S.mode = 'play'; music.pause(false); hud(); }
 function decide(choice, auto = false) {
   if (!S || (S.mode !== 'play' && S.mode !== 'title') || (S.mode === 'play' && S.shields <= 0)) return;
-  if (choice === 'rebuild' && !S.attract && !hasMid(L())) return;
+  if (choice === 'rebuild' && !S.attract && !hasMid(L())) { if (S.mode === 'play') flashMsg('Nothing in this level can be fixed: Allow it or Block it.', 3); return; }
   if (choice === 'rebuild' && S.mode === 'play' && S.trips != null && S.trips <= 0) { flashMsg('No trips left this level: hold anything that needs one with ← Block.', 2.5); say('No trips left. Hold it with Block.'); return; }
   const c = current(); if (!c) { if (!auto && S.mode === 'play') flashMsg('Wait for the next crate to reach the scanner'); return; }
   if (S.mode === 'title') { c.choice = choice; S.sig = { c: choice, t: 1.2 }; setPose(choice, .6); return; }
@@ -1208,11 +1209,13 @@ function drawBadge(c) {
     if (PROC_RULES.includes(r)) icons.push(c[r] ? I[r === 'netcat' ? 'catg' : r === 'miner' ? 'coing' : r === 'javash' ? 'cupg' : 'pkgg'] : I[r === 'netcat' ? 'cat' : r === 'miner' ? 'coin' : r === 'javash' ? 'cup' : 'pkg']);
     if (r === 'exec') icons.push(c.exec ? I.termr : I.term);
   }
-  const bw = icons.length * 9 - 1, bx = Math.round(c.x - bw / 2), by = y - 12;
-  if (c.rules.some((r) => r === 'prov' || r === 'sbom')) { rect(bx - 6, by - 3, bw + 9, 13, P.k); rect(bx - 5, by - 2, bw + 7, 11, '#f3dc9a'); rect(bx - 4, by + 3, 2, 2, P.k); } // a work order tag
-  else if (c.rules.some((r) => RULES[r].manifest)) { rect(bx - 3, by - 3, bw + 6, 13, P.k); rect(bx - 2, by - 2, bw + 4, 11, '#f4f1e6'); rect(Math.round(c.x) - 4, by - 4, 8, 2, '#9aa3b5'); }
-  else { ctx.globalAlpha = .85; rect(bx - 2, by - 2, bw + 4, 12, theme === 'dark' ? '#0b1426' : '#ffffff'); ctx.globalAlpha = 1; rect(bx - 2, by - 2, bw + 4, 1, P.teal); }
-  icons.forEach((ic, i) => ctx.drawImage(ic, bx + i * 9, by));
+  // the crate at the scanner (the one being decided) gets its badge at twice the size
+  const K = Math.abs(c.x - ARCH_X) < 24 && !(S && S.attract) ? 2 : 1;
+  const bw = icons.length * 9 * K - K, bx = Math.round(c.x - bw / 2), by = y - 12 * K;
+  if (c.rules.some((r) => r === 'prov' || r === 'sbom')) { rect(bx - 6, by - 3, bw + 9, 11 * K + 2, P.k); rect(bx - 5, by - 2, bw + 7, 11 * K, '#f3dc9a'); rect(bx - 4, by + 3, 2, 2, P.k); } // a work order tag
+  else if (c.rules.some((r) => RULES[r].manifest)) { rect(bx - 3, by - 3, bw + 6, 11 * K + 2, P.k); rect(bx - 2, by - 2, bw + 4, 11 * K, '#f4f1e6'); rect(Math.round(c.x) - 4, by - 4, 8, 2, '#9aa3b5'); }
+  else { rect(bx - 3, by - 3, bw + 6, 10 * K + 4, P.k); rect(bx - 2, by - 2, bw + 4, 10 * K + 2, '#eef2f9'); }
+  icons.forEach((ic, i) => ctx.drawImage(ic, bx + i * 9 * K, by, ic.width * K, ic.height * K));
 }
 
 // ================= DOM: HUD, inspect, coach, pops =================
@@ -1231,8 +1234,9 @@ function hud() {
   const sn = sceneNow(), trips = !S.attract && S.trips != null ? [chip(`<b>Trips left: ${S.trips}</b>`, ' trips' + (S.trips <= 0 ? ' out' : ''))] : [];
   const pol = [...new Set(rules.map((r) => POLICY[r]))].map((t) => chip(`<b>${t}</b>`, prev && rules.filter((r) => POLICY[r] === t).every((r) => !prev.includes(r)) ? ' new' : ''));
   $('rules').replaceChildren(el('span', { class: 'mlabel pol', text: 'Policy' }), ...trips, ...pol, el('span', { class: 'rule keyhint', text: 'Esc: menu or quit' }));
-  $('bRebuild').hidden = S.attract || !hasMid(L());
-  const mid = S.attract ? ['↓ Rebuild', 'patch and send back'] : WORDS(L()).btn;
+  const noMid = !S.attract && !hasMid(L());
+  $('bRebuild').hidden = !!S.attract; $('bRebuild').disabled = noMid;
+  const mid = S.attract ? ['↓ Rebuild', 'patch and send back'] : noMid ? [WORDS(L()).btn[0], 'not in this level: nothing here can be fixed'] : WORDS(L()).btn;
   const midKey = mid.join('|');
   if ($('bRebuild').dataset.k !== midKey) { $('bRebuild').dataset.k = midKey; $('bRebuild').replaceChildren(document.createTextNode(mid[0]), el('small', { text: mid[1] })); }
   const sub = { night: ['deny the request', 'let it keep running'], outpost: ['hold it at the gate', 'ship it to the site'] }[sn] || ['drop it in the vault', 'ship it to the city'];
@@ -1283,7 +1287,7 @@ function inspectKids(c, plain = false) {
     if (PROC_RULES.includes(r)) { if (procShown) continue; procShown = true; const bad = PROC_RULES.filter((p) => c.rules.includes(p) && c[p]);
       if (!bad.length) kids.push(tag(sm ? c.proc.split(' ')[0] : `running: ${c.proc}`, 'good', 'cup')); else for (const p of bad) kids.push(tag(sm ? PROC_TXT[p][1] : `running: ${PROC_TXT[p][0]}`, 'fix', RULES[p].icon)); continue; }
     if (r === 'exec') { if (c.exec) kids.push(tag(sm ? 'exec request' : 'request: exec into pod', 'bad', 'termr')); continue; }
-    if (r === 'sign') kids.push(tag(c.signed ? (c.signer ? `signed · ${c.signer}` : 'signed') : 'unsigned', c.signed ? 'good' : 'bad', c.signed ? 'lock' : 'open'));
+    if (r === 'sign') kids.push(tag(c.signed ? (c.signer ? `signed · ${c.signer}` : 'signed') : 'not signed', c.signed ? 'good' : 'bad', c.signed ? 'lock' : 'open'));
     if (r === 'cve') kids.push(tag(`CVE ${c.cve.toFixed(1)}${hint || attract ? ' ' + sev(c.cve) : ''}`, c.cve >= 9 ? 'fix' : 'good', c.cve >= 9 ? 'bugr' : 'bug'));
     if (r === 'reg') kids.push(tag(c.registry, c.trusted ? 'good' : 'bad', c.trusted ? 'flag' : 'flagr'));
     if (r === 'root') kids.push(tag(c.root ? 'runAsUser: 0' : 'runAsNonRoot: true', c.root ? 'bad' : 'good', c.root ? 'crown' : 'user'));
@@ -1430,7 +1434,7 @@ function intro() {
     h('p', { text: lv.intro }),
     html('p', { style: 'color:var(--text)' }, lv.boss ? `Boss level: every policy so far, faster, with more ${noun}s that break two at once.` : `New polic${fresh.length > 1 ? 'ies' : 'y'}: ${[...new Set(fresh.map((r) => POLICY[r]))].map((t) => `<b>${t}</b>`).join(' · ')}.`),
     h('p', { class: 'keys', text: `${lvCount()} ${noun}s · ${S.shields} shield${S.shields === 1 ? '' : 's'}${S.trips != null ? ` · ${S.trips} trips` : ''}${S.coachQ.length ? ` · the first ${noun} is a practice one` : ''}` }),
-    h('p', { class: 'keys ctlrow', text: `Controls: ${controls().join(' · ')} · Esc pause` }),
+    h('p', { class: 'keys ctlrow', text: `Controls: ${controls().join(' · ')} · Esc pause${hasMid(lv) ? '' : ` · ${WORDS(lv).btn[0]} is greyed out: nothing in this level can be fixed`}` }),
     h('div', { class: 'btns' }, btn('Open the gate', () => { hideCard(); S.mode = 'play'; hud(); say(`${lv.boss ? 'Boss level' : 'Level ' + (S.level + 1)}. ${lv.title}.`); }, 'cta'), btn('Quit', quitRun))));
   // A first-time player (every visitor in booth mode) gets the three steps before the first level card.
   if (S.level === 0 && !S.howShown && (booth || !store.howSeen)) { S.howShown = true; quickHow(card); } else card();
@@ -1441,12 +1445,12 @@ function quickHow(next) {
   showCard((c) => c.append(
     h('div', { class: 'kicker', text: 'How to play' }), h('h2', { id: 'cardTitle', text: 'Three steps for every crate' }),
     h('ol', { class: 'steps' },
-      html('li', {}, '<b>Read the scanner.</b> Each crate stops under the arch; the panel below the belt says what the scanner found.'),
+      html('li', {}, '<b>Read the scanner.</b> Each crate stops under the arch with its badge enlarged (a closed lock is signed, an open lock is not). The panel below the belt spells out what the scanner found, in words.'),
       html('li', {}, '<b>Check your policy.</b> It’s listed at the bottom of the screen, for example “Only signed images run”.'),
       html('li', {}, '<b>Make the call</b> with one of the big buttons:')),
     h('div', { class: 'how' },
       html('div', {}, '<span class="k" style="border-color:var(--teal)">Allow →<br><small>→ or D</small></span><span>It meets every policy: ship it.</span>'),
-      html('div', {}, '<span class="k" style="border-color:var(--gold)">↓ Rebuild<br><small>↓</small></span><span>It breaks a policy, and fixing it makes it safe: send it back. Its name changes with the world (Rebuild, Fix, Next trip, Kill pod).</span>'),
+      html('div', {}, '<span class="k" style="border-color:var(--gold)">↓ Rebuild<br><small>↓</small></span><span>It breaks a policy, and fixing it makes it safe: send it back. Its name changes with the world (Rebuild, Fix, Next trip, Kill pod). It’s greyed out in levels where nothing can be fixed, like the first one.</span>'),
       html('div', {}, '<span class="k" style="border-color:var(--red)">← Block<br><small>← or A</small></span><span>It breaks a policy, and nothing can make it safe: keep it out.</span>')),
     h('p', { text: 'The first crate of each new policy is a practice one: it waits for you and explains. A wrong call pauses the belt and says why.' }),
     h('p', { class: 'keys', text: 'Touch: tap the buttons, or swipe left (Block), right (Allow) or down. Esc pauses; How to play is in the menu.' }),

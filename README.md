@@ -43,7 +43,7 @@ Every fact the game states is listed in [`docs/facts.md`](docs/facts.md) with th
 
 ## 🎮 How to play
 
-Every crate is three steps: **read the scanner** (the panel under the belt says what it found), **check your policy** (listed at the bottom of the screen) and **make the call** with one of three buttons. A first-time player, and every visitor in booth mode, sees these three steps on a card before the first level; each level card lists its controls, and each practice crate names every button on offer, equally, without saying which one is right.
+Every crate is three steps: **read the scanner** (the panel under the belt says what it found), **check your policy** (listed at the bottom of the screen) and **make the call** with one of three buttons. The crate under the scanner shows its badge at twice the size in dark ink (a closed lock is signed, an open lock is not), and the panel spells the reading out in words. In levels where nothing can be fixed, such as the first, the yellow button stays on screen but greyed out, and ↓ says why. A first-time player, and every visitor in booth mode, sees these three steps on a card before the first level; each level card lists its controls, and each practice crate names every button on offer, equally, without saying which one is right.
 
 | Move | Keys | Touch | When |
 | --- | --- | --- | --- |
