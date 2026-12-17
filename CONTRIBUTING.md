@@ -10,7 +10,7 @@ Thanks for helping. Small pull requests are easiest to review: one idea per pull
 
 ## Build and test
 
-Open `gatekeeper.html` in a browser to play. The game's source is in `src/`: `npm ci`, then `npm run build` writes both editions and `npm test` runs the headless tests; see "Tests" in the README. `npm run test:sim` checks every level in Node, without a browser.
+Open `gatekeeper.html` in a browser to play. The game's source is in `src/`: `npm ci`, then `npm run build` writes both editions and `npm test` runs the headless tests; see "Tests" in [`docs/development.md`](docs/development.md). `npm run test:sim` checks every level in Node, without a browser.
 
 ## Two editions
 
@@ -24,6 +24,10 @@ Edit `src/`, never the built files, then run `npm run build`: it writes `gatekee
 - Original art, music, levels and ideas only. No characters, art or levels from other games, and nothing generated from someone else's work.
 - Keyboard, touch, light and dark modes, Pause motion and reduced motion must keep working, and every device must be reachable without the 3D view.
 - Official logos and fonts are used unaltered.
+
+## Found a bug or a wrong fact?
+
+[Open an issue](https://github.com/befields/gatekeeper-lumen-bay/issues) with the browser, the screen size, the hour and level, and what you expected to happen. For a fact, include the documentation page that says otherwise.
 
 ## Licence
 
