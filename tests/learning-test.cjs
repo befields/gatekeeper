@@ -21,33 +21,41 @@ const { browser, page, wait, check, clickCard, cardText, done } = require('./lib
   check(/isn’t plugged into anything/.test(why) && /What to check/.test(why) && /Source:/.test(why), 'the why card says what broke, where to look, and the fact with its source');
   // 3. you can only win by understanding: a bot that picks the first option and keeps pressing Run loses
   const bot = await page(b, {});
-  const res = await bot.evaluate(async () => {
-    const sl = (ms) => new Promise((r) => setTimeout(r, ms));
-    GK.newRun('story'); GK.S.list = GK.LEVELS.map((l) => l.id);
-    const log = [];
-    for (let guard = 0; guard < 400; guard++) {
+  // one browser call per step, and live waves are waited for with short polls, so no call runs for minutes
+  await bot.evaluate(() => { GK.newRun('story'); GK.S.list = GK.LEVELS.map((l) => l.id); });
+  for (let guard = 0; guard < 400; guard++) {
+    const step = await bot.evaluate(async () => {
+      const sl = (ms) => new Promise((r) => setTimeout(r, ms));
       const c = GK.card();
-      if (c === 'end') break;
-      if (c === 'why' || c === 'twist' || c === 'levelEnd' || c === 'hour' || c === 'hourDone' || c === 'wave') { document.querySelector('#card .cta').click(); await sl(10); continue; }
-      if (c === 'review') { const a = document.querySelector('#card .answer'); if (a) a.click(); else document.querySelector('#card .cta').click(); await sl(10); continue; }
+      if (c === 'end') return 'end';
+      if (c === 'why' || c === 'twist' || c === 'levelEnd' || c === 'hour' || c === 'hourDone' || c === 'wave') { document.querySelector('#card .cta').click(); await sl(10); return c; }
+      if (c === 'review') { const a = document.querySelector('#card .answer'); if (a) a.click(); else document.querySelector('#card .cta').click(); await sl(10); return c; }
       if (!GK.S.level) GK.startLevel(GK.S.list[0]);
       // follow the prompts literally: every list gets its first option, every first device gets a cable
       for (const s of document.querySelectorAll('#inspect select')) { if (s.options.length > 1 && !s.value) { s.value = s.options[1].value; s.dispatchEvent(new Event('change')); await sl(1); } }
       const pad = [...document.querySelectorAll('#inspect .dev.pad')][0]; if (pad) { pad.click(); const pl = document.querySelector('#inspect .cta.wide'); if (pl) pl.click(); }
-      log.push(GK.S.level.id);
-      await GK.run(); await sl(20);
-    }
-    return { card: GK.card(), text: document.getElementById('card').textContent.slice(0, 80), static: GK.S.static, reached: GK.S.level && GK.S.level.id, won: !!GK.S.won };
-  });
+      if (GK.S.level.live) { GK.run().catch(() => {}); for (let t = 0; t < 40 && !GK.S.liveOn; t++) await sl(50); return 'live'; }
+      await GK.run(); await sl(20); return 'run';
+    });
+    if (step === 'end') break;
+    if (step === 'live') await bot.waitForFunction(() => !GK.S.liveOn, { polling: 200, timeout: 150000 });
+  }
+  const res = await bot.evaluate(() => ({ card: GK.card(), text: document.getElementById('card').textContent.slice(0, 80), static: GK.S.static, reached: GK.S.level && GK.S.level.id, won: !!GK.S.won }));
   check(res.card === 'end' && !res.won && /Static took the city|The Gate fell/.test(res.text), `a bot that follows prompts and picks first options loses (reached ${res.reached}, Static ${res.static}%)`);
   // the finale can't be won without the right rulebook (a bot that blocks every https source loses customers)
   const fin = await page(b, {});
-  const f = await fin.evaluate(async () => {
-    const sl = (ms) => new Promise((r) => setTimeout(r, ms));
-    GK.newRun('story'); GK.startLevel('8-3'); GK.setEda({ condition: 'https', action: 'block', on: true });
-    for (let w = 0; w < 3; w++) { if (GK.card() === 'wave') document.querySelector('#card .cta').click(); if (GK.card() === 'end') break; await GK.run(); for (let t = 0; t < 1200 && GK.S.liveOn; t++) await sl(100); }
-    return { card: GK.card(), text: document.getElementById('card').textContent.slice(0, 40) };
-  });
+  await fin.evaluate(() => { GK.newRun('story'); GK.startLevel('8-3'); GK.setEda({ condition: 'https', action: 'block', on: true }); });
+  for (let w = 0; w < 3; w++) {
+    const going = await fin.evaluate(async () => {
+      const sl = (ms) => new Promise((r) => setTimeout(r, ms));
+      if (GK.card() === 'wave') document.querySelector('#card .cta').click();
+      if (GK.card() === 'end') return false;
+      GK.run().catch(() => {}); for (let t = 0; t < 40 && !GK.S.liveOn; t++) await sl(50); return true;
+    });
+    if (!going) break;
+    await fin.waitForFunction(() => !GK.S.liveOn, { polling: 200, timeout: 150000 });
+  }
+  const f = await fin.evaluate(() => ({ card: GK.card(), text: document.getElementById('card').textContent.slice(0, 40) }));
   check(f.card === 'end' && /The Gate fell/.test(f.text), 'in the finale, a rule that blocks every https source turns customers away and loses');
   // 4. end screens teach: won, lost, quit
   for (const how of ['won', 'lost', 'quit']) {
