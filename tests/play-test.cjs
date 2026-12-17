@@ -1,7 +1,7 @@
 // play: a new player's first level through the real controls, then every level solved;
 // shots: every screen at phone, tablet and desktop sizes, in one theme, with no overflow; then a walk through
 // every card and every level, opening every device and cable, with every text and dropdown option legible.
-const { browser, page, ready, wait, check, clickCard, cardText, SOLVE, LEGIBLE, done } = require('./lib.cjs');
+const { browser, page, ready, wait, check, clickCard, cardText, SOLVE, solve, LEGIBLE, done } = require('./lib.cjs');
 const mode = process.argv[2] || 'play', theme = process.argv[3] || 'dark';
 (async () => {
   const b = await browser();
@@ -37,7 +37,7 @@ const mode = process.argv[2] || 'play', theme = process.argv[3] || 'dark';
     // every level, solved with the worked solution through the game's own actions
     const q2 = await page(b, {});
     for (const L of await q2.evaluate(() => GK.LEVELS.map((l) => l.id))) {
-      const r = await q2.evaluate(SOLVE, L);
+      const r = await solve(q2, L);
       check(r === 'levelEnd', `${L} can be finished (${r})`);
       await q2.evaluate(() => { document.getElementById('screen').hidden = true; });
     }
@@ -89,7 +89,7 @@ const mode = process.argv[2] || 'play', theme = process.argv[3] || 'dark';
         check(new Set(macs).size === macs.length, `${mode} ${id}: every device has its own MAC address ${macs.join(' ')}`);
         if (mode === 'apprentice') {
           if (!/^[78]-/.test(id)) { await p.evaluate(() => GK.run()); for (let k = 0; k < 40 && await p.evaluate(() => GK.busy()); k++) await wait(50); await wait(50); if (await p.evaluate(() => GK.card() === 'why')) await legible(`${id} why card`); }
-          const end = await p.evaluate(SOLVE, id);
+          const end = await solve(p, id);
           if (end === 'levelEnd') { await legible(`${id} level end`); await clickCard(p, /Case review|Continue|Next/); await wait(80); await legible(`${id} after the level`); }
           await p.evaluate(() => { const m = document.querySelector('#card .cta'); if (GK.card() === 'why' && m) m.click(); });
         }

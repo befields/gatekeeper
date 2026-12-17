@@ -28,10 +28,12 @@ async function page(b, store = {}, { q = '', w = 1366, h = 800, media = [] } = {
 const clickCard = (p, re) => p.evaluate((src) => { const r = new RegExp(src); const b = [...document.querySelectorAll('#card button')].find((x) => r.test(x.textContent)); if (!b) return false; b.click(); return true; }, re.source);
 const cardText = (p) => p.evaluate(() => (document.getElementById('screen').hidden ? '' : document.getElementById('card').textContent));
 // Solve a level through the same actions a player takes, and finish it (twist included).
-const SOLVE = async (id) => {
+const SOLVE = async (id, nextWave = false) => {
   const sl = (ms) => new Promise((r) => setTimeout(r, ms));
   const cta = () => { const c = document.querySelector('#card .cta'); if (c) c.click(); };
   const L = GK.levelById(id);
+  // a live wave: start it and return once it is running; solve() waits for it to end with short polls
+  if (L.live && nextWave) { if (GK.card() === 'wave') cta(); GK.run().catch(() => {}); for (let t = 0; t < 40 && !GK.S.liveOn; t++) await sl(50); return GK.S.liveOn; }
   GK.startLevel(id); await sl(50);
   if (L.kind === 'playbook') GK.setPlay({ ...L.solution, vlans: L.solution.vlans.map((v) => ({ ...v })) });
   else if (L.kind === 'openshift') GK.setOs({ route: 'web', select: 'db', from: 'web', port: '5432' });
@@ -43,7 +45,8 @@ const SOLVE = async (id) => {
     for (let t = 0; t < 60 && GK.card() !== 'levelEnd'; t++) await sl(50);
     return GK.card();
   }
-  if (L.live) { for (let w = 0; w < 3; w++) { if (GK.card() === 'wave') cta(); await GK.run(); for (let t = 0; t < 1200 && GK.S.liveOn; t++) await sl(100); } return GK.card(); }
+  // the finale's waves run from solve(), so no single browser call lasts for minutes
+  if (L.live) return 'live';
   await GK.run(); await sl(50);
   if (GK.card() === 'twist') { cta(); await sl(100); for (let t = 0; t < 40 && GK.busy(); t++) await sl(50); if (GK.card() !== 'why') return 'twist did not fail'; cta(); for (const a of L.fix) GK.act(a); await GK.run(); await sl(50); }
   return GK.card();
@@ -90,5 +93,15 @@ const LEGIBLE = () => {
   }
   return [...new Set(bad)].slice(0, 12);
 };
+// Solve a level from Node: one browser call per level, or per live wave in the finale.
+async function solve(p, id) {
+  const r = await p.evaluate(SOLVE, id, false);
+  if (r !== 'live') return r;
+  for (let w = 0; w < 3; w++) {
+    if (!(await p.evaluate(SOLVE, id, true))) return `wave ${w + 1} did not start`;
+    await p.waitForFunction(() => !GK.S.liveOn, { polling: 200, timeout: 150000 });
+  }
+  return p.evaluate(() => GK.card());
+}
 function done() { console.log(fails.length ? `\n${fails.length} failed:\n${fails.join('\n')}` : '\nall passed'); if (fails.length) process.exitCode = 1; }
-module.exports = { browser, page, ready, wait, check, fails, clickCard, cardText, SOLVE, LEGIBLE, done, url, FILE };
+module.exports = { browser, page, ready, wait, check, fails, clickCard, cardText, SOLVE, solve, LEGIBLE, done, url, FILE };

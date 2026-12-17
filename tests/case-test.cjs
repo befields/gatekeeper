@@ -1,12 +1,12 @@
 // cases: the case review. Options are shuffled (the answer isn't always first), a wrong answer
 // shows the right one and why, a missed question comes back at the next review, and the end
 // screen lists what you missed with the answer.
-const { browser, page, wait, check, cardText, SOLVE, done } = require('./lib.cjs');
+const { browser, page, wait, check, cardText, SOLVE, solve, done } = require('./lib.cjs');
 (async () => {
   const b = await browser();
   const p = await page(b, {});
   await p.evaluate(() => { GK.newRun('story'); });
-  const r1 = await p.evaluate(SOLVE, '1-1');
+  const r1 = await solve(p, '1-1');
   check(r1 === 'levelEnd', 'level 1-1 finished');
   await p.evaluate(() => document.querySelector('#card .cta').click()); await wait(50);
   const q = await p.evaluate(() => { const id = GK.levelById('1-1').review[0], R = GK.REVIEW[id]; const b = [...document.querySelectorAll('#card .answer')]; return { id, right: R.options[R.answer], wrong: R.options.find((o, i) => i !== R.answer), at: b.findIndex((x) => x.textContent.endsWith(R.options[R.answer])), n: b.length }; });
@@ -17,7 +17,7 @@ const { browser, page, wait, check, cardText, SOLVE, done } = require('./lib.cjs
   check(await p.evaluate(() => GK.S.static) > 0, 'a wrong answer gives Static a little more foothold');
   await p.evaluate(() => document.querySelector('#card .cta').click()); await wait(300);
   // next level's review starts with the missed one
-  const r2 = await p.evaluate(SOLVE, '1-2');
+  const r2 = await solve(p, '1-2');
   await p.evaluate(() => document.querySelector('#card .cta').click()); await wait(50);
   const t2 = await cardText(p);
   check(/one you missed earlier/.test(t2), 'the missed question comes back at the next review');

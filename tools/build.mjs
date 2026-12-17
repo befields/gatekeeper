@@ -12,7 +12,22 @@ import path from 'node:path';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = (f) => path.join(ROOT, 'src', f);
 
-const bundle = await rolldown({ input: src('game.js'), treeshake: true, logLevel: 'warn' });
+// three.js names every object with generateUUID(), which draws on Math.random(). The game never uses
+// those ids for anything secret, but code scanning reads them as security values, so the build draws
+// them from Web Crypto instead. This is the only change made to three.js (see NOTICE.md).
+const RAND = 'Math.random() * 0xffffffff | 0';
+const cryptoUuid = {
+  name: 'three-uuid-crypto',
+  transform(code, id) {
+    if (!/[\\/]three[\\/]build[\\/]three\.core\.js$/.test(id)) return null;
+    const n = code.split(RAND).length - 1;
+    if (n !== 4) throw new Error(`build: expected 4 Math.random() calls in three's generateUUID, found ${n}`);
+    return code.replace('function generateUUID() {', 'function generateUUID() {\n\tconst _r = crypto.getRandomValues( new Int32Array( 4 ) );')
+      .replace('const d0 = ' + RAND, 'const d0 = _r[ 0 ]').replace('const d1 = ' + RAND, 'const d1 = _r[ 1 ]')
+      .replace('const d2 = ' + RAND, 'const d2 = _r[ 2 ]').replace('const d3 = ' + RAND, 'const d3 = _r[ 3 ]');
+  },
+};
+const bundle = await rolldown({ input: src('game.js'), treeshake: true, logLevel: 'warn', plugins: [cryptoUuid] });
 const { output } = await bundle.generate({ format: 'iife', minify: true });
 await bundle.close();
 let js = output[0].code;

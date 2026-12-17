@@ -10,7 +10,7 @@ The Red Hat edition, `gatekeeper.html`, shows the official Red Hat logo, unchang
 
 ## three.js
 
-Both editions bundle [three.js](https://threejs.org/) (the `three` package, version 0.187.0) for the 3D city. It is licensed under the MIT License; see [`licenses/three.js-LICENSE`](licenses/three.js-LICENSE). Its licence comment is kept in the built files.
+Both editions bundle [three.js](https://threejs.org/) (the `three` package, version 0.187.0) for the 3D city. It is licensed under the MIT License; see [`licenses/three.js-LICENSE`](licenses/three.js-LICENSE). Its licence comment is kept in the built files. One change is made at build time: `generateUUID()` draws its random numbers from Web Crypto (`crypto.getRandomValues`) instead of `Math.random()` (see `tools/build.mjs`).
 
 ## Everything else
 
