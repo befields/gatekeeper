@@ -67,3 +67,19 @@ The booth-mode note above ("there is no PIN") is superseded by the staff PIN row
 | Randomness | The review picks and shuffles questions with `Math.random`, kept apart from the seeded generator that drives the crates, so the crate sequence is unchanged. |
 | Accessibility | Answers are real buttons in a labelled group; the first answer gets focus; a picked answer is marked with ✓ or ✗ as well as colour; the explanation is a `role="status"` region and is also spoken by the screen-reader announcer. Card focus no longer scrolls the card, and each card opens at its top, so a long case file is read from the start on short screens. |
 | Network | Still none. |
+
+## Addendum, 2026-12-17: the Lumen Bay rewrite
+
+The game was rewritten as a 3D networking game. Everything above about the container worlds, their logos and their links no longer applies; booth mode, the staff PIN, the QR codes and the case review carry over as described. What changed:
+
+| Area | How it's handled |
+| --- | --- |
+| Build | The game is now ES modules in `src/`, bundled with `rolldown` into one inline script by `tools/build.mjs`. The output is still one HTML file with no external resources. The build fails if the bundle (outside string literals) contains `fetch(`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `sendBeacon`, so a three.js loader that could reach the network can't slip in. |
+| Content Security Policy | The page sets `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'`. Inline script and style are needed because the game is one file; `connect-src 'none'` means the page can't make a network request even if code tried. The `learning` test also checks that no request leaves the page during play. |
+| A03 Software supply chain | Three pinned dev dependencies: `puppeteer-core` (tests), `rolldown` (bundler) and `three` (3D, MIT licence). Only three.js ships, bundled into the HTML file at a fixed version; nothing is fetched at runtime. Dependabot and dependency review cover all three. |
+| A05 Injection (XSS) | Every element is built with `createElement` and `textContent`; no game code writes `innerHTML`. Device labels in the 3D view are HTML elements filled with `textContent`. The values a player types in Engineer mode (addresses, ports, names) are parsed and checked by the simulator and shown back only as text. The leaderboard name keeps letters, digits, spaces and `. _ ' -`, up to 16 characters. In booth mode the name box always starts empty and the name isn't remembered. |
+| Data at rest | One local storage key, `gatekeeper-lumen-bay`, holds settings, progress (the next level, the score, the Static meter), cleared hours, up to eight missed review questions, the best 100 scores and, in booth mode, the last 2,000 booth scores. All of it is read through a `try`/`catch` loader, so a corrupted value at worst resets progress. No personal data beyond the nickname a player types. |
+| WebGL | The 3D view uses WebGL through three.js. If WebGL is blocked, the game says so and stays playable from the panels and the device list. No shaders or textures are loaded from outside the file; the city is built from code. |
+| Links | The doc links open with `target="_blank" rel="noopener noreferrer"`, and become plain text with a QR code in booth mode. Every link is a fixed string in `src/facts.js`. |
+| Accessibility and safety | Pause motion (M) and `prefers-reduced-motion` (motion starts paused) stop camera moves, packet animation and the districts' light-up fades. Every device in the 3D view can also be reached from the device list with the keyboard. |
+| Network | Still none. |

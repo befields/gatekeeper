@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="docs/screenshots/dock.webp" alt="Gatekeeper at the dock: a pixel-art robot in a hard hat stands at the scanner on a rainy harbour at night while container crates roll past, and a coach line says the unsigned crate must be blocked" width="720">
+<img src="docs/screenshots/district.webp" alt="Gatekeeper: Lumen Bay, Market Row at night in 3D: shop buildings lit from inside, a switch in the middle of the street joined to them by copper cables, and two glowing packets on their way to the bank kiosk; the radio, the goal and the traffic tickets on the left, the device list on the right" width="720">
 
-# Gatekeeper
+# Gatekeeper: Lumen Bay
 
-**Guard the gate to the cluster. Let each container image through, send it back to be fixed, or block it before it reaches production.**
+**A storm took the city offline. You're the network engineer on the night shift. Bring it back, district by district, and hold the Gate until sunrise.**
 
 [![Play in your browser](https://img.shields.io/badge/play-in_your_browser-ee0000)](https://befields.github.io/arcade-remix/#play=gatekeeper)
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)](LICENSE)
@@ -21,87 +21,64 @@
 
 ## What it is
 
-A Red Hat arcade game about the container supply chain. You guard the gate to a mission's OpenShift cluster. Container images roll in as crates at the dock, rail cars in the yard, parts in the foundry and supplies at an air-gapped outpost, and then run as pods on the night shift. At the scanner you decide whether to **let each one through**, **send it back to be fixed**, or **block** it.
+A Red Hat arcade game about networking, from the cable up. A storm takes the city of Lumen Bay offline at 10 p.m. You're the network engineer on the night shift, and you have until sunrise. Each hour is one district of the city, shown in 3D, and each district teaches one layer of the network: cables and Wi-Fi at the harbour, switches and VLANs on Market Row, IP addresses and DHCP in Old Town, routers on the Twin Isles, ports at the Stadium, DNS and TLS downtown, then automation with Ansible and OpenShift at the Works. At 5 a.m. the uplink comes back, and Static, the botnet that rode in with the storm, attacks the Gate. You hold it with a firewall and an Event-Driven Ansible rulebook.
 
-One HTML file, fully offline: open `gatekeeper.html` in Chrome, Firefox, Edge or Safari. No install, no network, no account. A run takes 3 to 10 minutes, for one player, with keyboard, touch or a gamepad.
+The game never tells you which button to press. You build a network, run real traffic through it, and read what happened: a packet stops at the device where it broke, with the reason.
 
 ## What you'll learn
 
-After a run you can decide whether a container image may run, and say why. The game shows these objectives on the title screen and on every level card:
+The game shows these objectives on the title screen and on every hour's intro card.
 
-| World | You'll learn to… |
-| --- | --- |
-| 1. The Dock | tell a signed image from an unsigned one, and say what a signature proves · read a CVSS score: 9.0 and up is critical, and a fix means rebuild · spot a registry name that is one letter off |
-| 2. The Rail Yard | read a manifest: runAsUser 0 and privileged: true never run · say why :latest and plain-text secrets get fixed, not blocked · explain least privilege at the deploy gate |
-| 3. The Foundry | tell a signature (who signed it) from provenance (how and where it was built) · say what an SBOM is for · decide when a rebuild helps: a fix exists, or it doesn't |
-| 4. The Outpost | explain how an air-gapped cluster gets images: its mirror registry · spend a few supply trips on what matters · know which risks no trip can fix |
-| 5. Night Shift | recognise processes that should never run in a container · choose between killing a pod and denying a request · say what runtime enforcement does |
+| Hour | District · topic | You'll learn to… |
+| --- | --- | --- |
+| 1 · 10 p.m. | The Harbor · Physical links | pick copper, fiber or Wi-Fi for a link, and know copper Ethernet stops at 100 m · read a link light: no light, no network · find a broken link and route around it |
+| 2 · 11 p.m. | Market Row · Switches, MAC addresses and VLANs | explain how a switch learns MAC addresses, and why it floods frames it can’t place yet · split one switch into separate networks with VLANs · spot a switching loop and stop the broadcast storm |
+| 3 · Midnight | Old Town · IP addresses and DHCP | give devices IP addresses and a mask so they share a network · size a DHCP pool so every laptop gets an address · track down two devices with the same address |
+| 4 · 1 a.m. | Twin Isles · Routers, gateways and TTL | connect two networks with a router and set each side’s default gateway · add static routes and a default route · read TTL to find a routing loop |
+| 5 · 2 a.m. | The Stadium · Ports, TCP and UDP | open only the ports a service needs · tell TCP (handshake, every byte arrives) from UDP (no guarantee) · recognise a SYN flood and the kernel setting that resists it |
+| 6 · 3 a.m. | Downtown · DNS, the web and TLS | add DNS records so names reach the right server · set a client’s DNS server · spot a look-alike site by its TLS certificate |
+| 7 · 4 a.m. | The Works · Automation and platforms | configure many switches at once with an Ansible playbook and a resource module · explain why running a playbook twice changes nothing the second time · expose an app with a Route and fence its database with a NetworkPolicy |
+| 8 · 5 a.m. | The Gate · Firewalls and automatic defence | allow only the services the city serves, in a firewalld zone · use rich rules: allow by source, drop a bad sender · block attackers automatically with an Event-Driven Ansible rule |
 
-A signature proves who signed an image and that it hasn't changed since; it doesn't say how or where the image was built (that's provenance), or what's inside (that's the scan and the SBOM). The game is built so you can only win by knowing this: the screen shows the evidence and the policy, never which button to press.
-
-Every fact the game states is listed in [`docs/facts.md`](docs/facts.md) with the page it was checked against.
+Every fact the game states is in the in-game **Field guide** with its source, and in [`docs/facts.md`](docs/facts.md) with the page it was checked against.
 
 ## 🎮 How to play
 
-Every crate is three steps: **read the scanner** (the panel under the belt says what it found), **check your policy** (listed at the bottom of the screen) and **make the call** with one of three buttons. The crate under the scanner shows its badge at twice the size in dark ink (a closed lock is signed, an open lock is not), and the panel spells the reading out in words. In levels where nothing can be fixed, such as the first, the yellow button stays on screen but greyed out, and ↓ says why. A first-time player, and every visitor in booth mode, sees these three steps on a card before the first level; each level card lists its controls, and each practice crate names every button on offer, equally, without saying which one is right.
+1. **Read the radio.** Marlo, the day-shift engineer, tells you what's broken. The goal says what to do.
+2. **Pick something.** Click a building, a device, a cable or a glowing pad in the city, or choose it from the device list.
+3. **Build and set.** Place switches, routers and access points on pads, run cables, and set addresses, VLANs, routes, ports and DNS records. Everything costs budget; finishing under par earns a star. The inspector shows each change as the Linux command that would make it (`nmcli`, `bridge`, `sysctl`, `firewall-cmd`).
+4. **Run traffic** (the Run button, or R). Each ticket is something the city needs to do, like "Customs gate clears a ship with the Harbor office". Packets travel through your network in 3D. A ticket that fails stops where it broke, and a **why card** says what broke, what to check and the fact behind it, with its source. It stays until you dismiss it.
+5. **Fix it and run again.** Each failed run gives Static more of a foothold. Finish a level to push it back. If Static reaches 100%, it takes the city.
+6. **Answer the case review.** After each level a question checks you understood. The options are shuffled, a wrong answer shows the right one and why, and a missed question comes back at the next review.
 
-| Move | Keys | Touch | When |
-| --- | --- | --- | --- |
-| Allow → | → or D | Allow button, swipe right | It meets every policy: ship it |
-| ↓ Rebuild / ↓ Fix | ↓ | Middle button, swipe down | It breaks a policy, and fixing it makes it safe: a rebuild at the dock and the foundry, a manifest fix in the rail yard, a supply trip at the outpost (**↓ Next trip**, only a few per level), a fresh pod on the night shift (**↓ Kill pod**) |
-| ← Block | ← or A | Block button, swipe left | It breaks a policy, and nothing here can make it safe; on the night shift, Block denies a request. If an image breaks two policies and one can't be fixed, blocking wins |
-| Slow time | ↑ | Slow button | Once per level (more with an upgrade) |
+Three levels make an hour. In hours 1 to 6 the third level has a **twist**: once your network works, something breaks (a cable cut, a stray cable that makes a loop, a duplicate address) and you find it from the evidence. Hour 7 swaps the city for a playbook editor (write it, run it, then predict what a second run and a hand-made change will show) and an OpenShift cluster. Hour 8 ends in a live finale: three waves of traffic hit the Gate, your firewalld zone and rich rules decide what gets in, and your rulebook blocks scanners as they appear. Blocking every https source turns the city's customers away, so you lose that way too.
 
-- **Esc** (or ☰, or a gamepad's Start): pause menu, or quit from any screen.
-- **L** light or dark, **M** pause motion, **O** sound effects, **Shift+O** music. **Sound** on the title and in the pause menu has a volume slider each for music and effects.
-- Tab stays inside whatever card is open, so keyboard and screen-reader users never land behind it.
-- A gamepad's d-pad works too.
+**Stars:** finish the level; spend no more than par; fail at most one run. **Modes:** *Apprentice* picks values from lists; *Engineer* has you type every value (addresses, ports, record names) and scores half as much again. **Continue** picks up where you left off. **The city map** lights each district as you clear it, and lets you practise any cleared hour. **Night Shift** (after hour 4) is a 120-second shift of broken networks: each one is a twist level already built and already broken, and three strikes end it.
 
-In the game the bottom of the screen shows your **policy** (for example "Only signed images run"), not which button each reading needs: knowing that is the game.
-
-**The goal:** the first crate of each new rule is a practice crate. It asks "What would you do?"; a wrong try says why and asks again, and a second wrong try shows the answer. After it, a wrong call pauses the belt on a card that says what happened, why, and the right call, and stays until you press **Got it**. Each crate you get wrong comes back later in the same level for a second try. Some crates mislead on first reading: a CVE scored 8.9 (high, not critical), one scored exactly 9.0, a registry name one letter off, or an image signed with a team key but built on a laptop. The better your streak, the more of them turn up. Between levels you pick one of three upgrades. Let a risky crate through and you lose a shield. Lose all three and the city is breached.
-
-### Worlds
-
-**Start** opens the world map. Each world is one stop on an image's way to the cluster, with its own scene, cargo, music and rules: three levels and a boss (*Inspection Day*: every rule so far, faster, with more crates that break two rules). Clearing a world unlocks the next one. The map shows your best stars for every level and your best score for every world.
-
-| World | Scene and cargo | Levels | New rules |
-| --- | --- | --- | --- |
-| 1. The Dock (build gate) | Harbor at night, crates, containers and drums; the robot wears a hard hat | *Signed or not?*, *Patch, don't panic*, *Trust the source*, boss | Unsigned (Block), critical CVE (Rebuild), lookalike registry (Block) |
-| 2. The Rail Yard (deploy gate) | Freight yard under floodlights, boxcars, tank cars and hoppers; each car's badges are its **manifest** on a clipboard, and the robot wears a rail cap | *Least privilege*, *Pin it down*, *Keep secrets secret*, boss | Runs as root (Block), privileged (Block), `:latest` tag (Fix), secret in an environment variable (Fix); the boss mixes in unsigned images |
-| 3. The Foundry (provenance) | Foundry at night with smokestacks and a furnace glow, parts boxes, canisters and ingots whose barcode label is their SBOM; badges are a work order tag, and the robot wears welding goggles | *Who built this?*, *What's inside?*, *No fix yet*, boss | Unknown builder (Block), no SBOM (Rebuild), critical CVE with a fix (Rebuild) or with no fix yet (Block); the boss mixes in lookalike registries |
-| 4. The Outpost (edge and air gap) | A snowy edge site with an aurora at night, a radar dome and a landing pad; rugged cases, strapped pallets and air-drop pods; a supply drone carries images across the gap, and the robot wears a knit hat | *Across the gap*, *Patch on the far side*, *Small site, big blast radius*, boss | Not mirrored (Next trip), critical CVE (Next trip), privileged (Block); each level has a **trip budget** (3 to 5): when it runs out, hold what still needs a trip with Block, and every unused trip is a 100-point bonus; the boss mixes in runs as root |
-| 5. Night Shift (runtime) | The city at night (dusk in light mode) with searchlights and neon; pods ride a skyway as capsule cars and the robot wears a headlamp; the readout shows what each pod is running | *Watch what runs*, *Hands off the pods*, *Signs of a break-in*, boss (*Inspection Night*) | Netcat running, crypto miner, Java started a shell, package manager ran (Kill pod), exec into pod (Block: deny the request) |
-
-### Case files: learn why, not just which button
-
-Outside booth mode, each world opens with a **case file**: a short message from a made-up mission team (who it's from, what happened, your orders), and each later level adds a one-line **case update**. After the practice crate, the scanner readings and the badges over the crates are **neutral**: one colour, plain facts (the registry name, the CVE score and whether a fix exists, who built it, what the pod is running), so you decide from the evidence. A CVE reading shows the score, not the word "critical": you need to know where critical starts. **Colour hints** in Settings marks a risky reading with a dashed ⚠ outline, but never says which button it needs.
-
-When something gets through, the game says **what happened** (for example, the unsigned image had been swapped on the way for one with a backdoor) and **why it was risky**. When you send something back, it says what the fix actually does: a rebuild on the patched base image with a new digest and a fresh signature, a pinned manifest, a Secret instead of plain text, a supply trip into the outpost's mirror registry, or a healthy pod in place of the bad one.
-
-After each level comes a two-question **case review** about the rules you just used, each answer explained, worth 100 points for a right one; the wrong answers are common misconceptions, not jokes. A question you miss comes back at the end of the review for a second try (50 points). The review counts toward the level's stars. Turn it off in Settings. Booth mode asks one question before the results, about a rule the visitor missed if there was one.
-
-**Every end screen teaches**, whether you win, lose or quit: two or three "You can now…" lines from the rules you played, every call you got wrong with the right call and why (and whether you got it on the second try), any missed review question with its answer, the next step (the next world, or Signed & Sealed in the arcade for how signing and verification work), and the docs.
+**Controls:** Tab moves between controls, Enter or Space presses, R runs traffic, Esc opens the pause menu (with How to play and the Field guide). Drag the city to turn it, pinch or scroll to zoom. L switches light and dark, M pauses motion, O turns sound effects off and Shift+O the music. A gamepad works too: the d-pad moves, A presses, Y runs traffic, Start opens the menu.
 
 ### Leaderboard
 
-Scores are saved on the device (the top 10 for each world, in the browser's local storage), each with a name or nickname. The leaderboard has a tab for each world. **Export scores** saves them as JSON, so they can be uploaded to an online board later. Nothing is sent anywhere.
+Scores are saved on the device (the best 100, in the browser's local storage; the board shows the top 20), each with a name or nickname. **Export scores** saves them as JSON. Nothing is sent anywhere.
 
 ## 📸 Screenshots
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/rail-yard.webp" alt="World 2, the Rail Yard boss: rail cars carry manifest badges on clipboards, and the scanner reads signed, runAsNonRoot true, privileged false, a pinned image tag and a secret taken from a Secret, with Block, Fix and Allow buttons below"><br><sub>The Rail Yard: read the manifest, then Block, Fix or Allow</sub></td>
-    <td align="center" width="25%"><img src="docs/screenshots/outpost.webp" alt="World 4, the Outpost boss on a phone-shaped screen: a snowy edge site under an aurora, a supply drone overhead, two trips left and a Next trip button"><br><sub>The Outpost: spend your supply trips wisely</sub></td>
-    <td align="center" width="25%"><img src="docs/screenshots/night-shift.webp" alt="World 5, the Night Shift boss on a phone-shaped screen: pods ride a skyway as capsule cars and the scanner shows a pod running node server.js, with a Kill pod button"><br><sub>Night Shift: watch what each pod runs</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/city.webp" alt="The city map: Lumen Bay in 3D at night, the eight districts labelled with their hour, and a list showing the Harbor, Market Row and Old Town online, the Twin Isles reached and the rest still dark"><br><sub>The city map: eight districts, eight hours</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/why.webp" alt="A why card over the harbour after a failed run: the customs gate isn't plugged into anything, what to check, and the fact that copper Ethernet stops at 100 m with its source, and Static gaining a foothold"><br><sub>A failed run says what broke, and why</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/gate.webp" alt="Hour 8, the Gate: a tower ringed in red above the lit city, the uplink arriving as a glowing line, the radio and the Gate's traffic tickets on the left, and on the right the services the firewalld zone allows, two rich rules and the firewall-cmd commands they make"><br><sub>The Gate: a firewalld zone and rich rules</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/phone.webp" alt="The game on a phone-sized screen in light mode: Old Town in 3D on top, with the radio, the goal, the ticket and the Run traffic button below"><br><sub>Phones, tablets and desktops, dark and light</sub></td>
   </tr>
 </table>
 
 ## Two editions
 
-- `gatekeeper.html` is the Red Hat edition, with the official Red Hat and product logos.
-- `gatekeeper-open.html` is the general edition: the same game and facts, with no logos. Characters keep their red hats.
-- Edit only `gatekeeper.html`, then run `npm run brand` to rebuild the general edition. Tests take `GK_FILE=gatekeeper-open.html` to run against it.
+- `gatekeeper.html` is the Red Hat edition, with the official Red Hat logo and Red Hat product names (Red Hat Enterprise Linux, Red Hat OpenShift, Red Hat Ansible Automation Platform).
+- `gatekeeper-open.html` is the general edition: the same game, with no Red Hat logo and community names (Linux, OKD, Ansible).
+- Both are built from `src/` by `npm run build`. Don't edit either HTML file by hand.
 
 The screenshots above are from the general edition.
 
@@ -109,13 +86,12 @@ The screenshots above are from the general edition.
 
 For a conference screen that runs all day with nobody looking after it. Open the game with `?booth` at the end of its address (`gatekeeper.html?booth`), or turn it on in the staff menu. It stays on for that browser until it's turned off (`?booth=off` or the staff menu).
 
-- **Attract screen:** "Tap or press any key to play", swapping with today's top 10 every 12 seconds while the demo crates roll behind it.
-- **Resets itself:** after 45 seconds with no input on any screen, a "Still there?" countdown appears; after 10 more seconds it goes back to the attract screen.
-- **Short and coached:** a fixed mix of four short levels with no map: World 1's *Signed or not?* (5 crates) and *Patch, don't panic* (6), the rail yard's *Least privilege* (6 cars) and the foundry's *Who built this?* (6), about three minutes. Every player gets the practice crates, because every visitor is new. The lesson stays: neutral readings, the why card on every mistake, a CVE near the critical line in level 2 and a signed laptop build in level 4, one check question before the results, and the teaching end screen.
-- **Today's board:** names go on a board for today only. The on-screen keyboard works without a physical keyboard, and the name box never shows the previous player's name. Booth scores are kept apart from the home leaderboard.
-- **Locked down:** visitors can't change the theme, sound, music or motion (L, M, O and those buttons are off). The fact cards name their doc page instead of linking to it, so nobody browses the web on the booth screen, and each one shows a **QR code** so visitors can open the page on their own phone. The codes are made in the game itself (no network), and the tests check every one against `qrencode`.
-- **Booth sized:** bigger buttons and text, and quieter music, off by default.
-- **Staff menu:** press **Ctrl+Alt+S**, or hold the top-left corner (the Red Hat logo) for 3 seconds. From there staff can switch booth mode, music, sound effects, theme and Pause motion, and set the volume; unlock every world (handy for a demo on a fresh device); export today's scores or every booth score as JSON; clear today's board (two presses); and set an optional 4-digit **staff PIN**. With a PIN set, the staff menu asks for it first (on-screen keypad or number keys); three wrong tries lock the keypad for a minute. The PIN is a deterrent for curious visitors, not real security: it's a salted hash in the browser's local storage, and clearing the browser's data for the game removes it.
+- **Attract screen:** "Tap or press any key to play", swapping with today's top scores every 12 seconds.
+- **Resets itself:** after 45 seconds with no input, a countdown appears; after 10 more seconds it goes back to the attract screen.
+- **Short:** four levels, one each from the Harbor (*First light*), Old Town (*Same street, same network*), the Stadium (*Kick-off*) and the Gate (*Open for business*), each with its hour's intro, the why cards and a case review question, then the teaching end screen.
+- **Today's board:** names go on a board for today only, typed on the on-screen keyboard if there's no physical one. Booth scores are kept apart from the home leaderboard.
+- **Locked down:** visitors can't change the theme, sound, music or motion. Doc pages are named, not linked, and each shows a **QR code** so visitors can open it on their own phone. The codes are made in the game itself (no network), and the tests check every one against `qrencode`.
+- **Staff menu:** press **Ctrl+Alt+S**, or hold the top-left corner for 3 seconds. Staff can switch booth mode, music, sound effects, theme and motion; export today's scores or all booth scores as JSON; clear today's board; and set an optional 4-digit **staff PIN** (three wrong tries lock the keypad for a minute). The PIN is a deterrent for curious visitors, not real security: it's a salted hash in the browser's local storage, and clearing the browser's data for the game removes it.
 
 For a booth, run it full screen with no browser frame:
 
@@ -127,14 +103,16 @@ On Linux, `tools/install-linux.sh` adds a **Gatekeeper Booth** launcher entry th
 
 ## 🛠 Run it, build it, test it
 
-**Play:** open `gatekeeper.html` (or `gatekeeper-open.html`) in a browser. That's all: no server, no build step.
+**Play:** open `gatekeeper.html` (or `gatekeeper-open.html`) in a browser. That's all: no server, no network.
 
-**Rebuild the general edition** after editing `gatekeeper.html`:
+**Build** after editing anything in `src/`:
 
 ```bash
-npm run brand          # writes gatekeeper-open.html
-npm run brand:check    # says if gatekeeper-open.html is out of date
+npm ci
+npm run build          # writes gatekeeper.html, then gatekeeper-open.html
 ```
+
+The build bundles `src/` and three.js with rolldown into one script, inlines it with the fonts and the logo into `src/index.html`, refuses to write a file that contains a network call, and then makes the general edition with `tools/brand.cjs`. `npm run brand:check` says if `gatekeeper-open.html` is out of date.
 
 ### Install on Linux (app launcher)
 
@@ -146,60 +124,74 @@ This copies the game to `~/Games/Gatekeeper`, installs the icon, and adds two la
 
 ### Tests
 
-The tests drive the game in headless Chrome, one group per process, two groups at a time (`GK_JOBS=3` for more), so no single run takes more than a few minutes.
+The tests drive the built game in headless Chrome, one group per process, two groups at a time (`GK_JOBS=4` for more).
 
 | Group | File | What it checks |
 | --- | --- | --- |
-| `play` | `tests/play-test.cjs play` | The world map and its lock, a perfect run through worlds 1 to 3 (stars saved, each next world unlocked, the Fix button in the rail yard, the no-fix rule in the foundry), the coached crates, name entry and the per-world leaderboard, every way to quit, a losing run, the sound toggles |
-| `sizes-dark`, `sizes-light` | `tests/play-test.cjs shots dark` (or `light`) | Every screen size from 390×844 to 2560×1440: title, map, the dock and the busiest level of every other world, with nothing spilling off the screen and a scanner panel that never grows mid-level |
-| `worlds` | `tests/worlds-test.cjs` | Worlds 4 and 5: unlocking, the trip budget (refused with no trips, one trip per send, the bonus), the outpost and night buttons, a perfect run through both, the runtime rules, the results facts |
-| `booth` | `tests/booth-test.cjs` | Booth mode as a visitor and as staff: the attract screen, any key to play, the four-level mix, the on-screen keyboard, today's board, QR codes on the fact cards, the idle reset, the locked controls and the staff menu |
-| `settings` | `tests/settings-test.cjs` | The Sound card and its volumes, Tab staying inside an open card, the staff PIN (set, confirm, wrong tries, lockout, re-lock), and a page where a permissions policy blocks gamepads (no errors, the game keeps running) |
-| `cases` | `tests/case-test.cjs` | Case files: every rule has a consequence, a fix step and two review questions; the case file and case updates; neutral readings after the practice crate and colour hints in Settings; what a breach did and why; what a rebuild or a trip does; the case review (right and wrong answers, points, focus, the result on the level card and results card, off in Settings, one question in booth mode); phones in dark and light |
-| `learning` | `tests/learning-test.cjs` | The learning standard: objectives on the title, every level card and in this README; a first-time player gets the three-step How to play card once (every visitor in booth mode), and it fits on phones; level cards list the controls; the legend never names a button, and practice crates ask without singling one out while naming every control on offer; badge icons in one neutral colour; a bot that follows on-screen prompts can't win any level (while the old colour cues would have); the misleading crates; a wrong practice try explains, the second shows the answer; a mistake holds a why card for over 5 s with the belt stopped; the missed crate comes back in the same level; the review counts toward stars; a loss, a quit and a win each end on a teaching screen; booth keeps the key mistakes, one check and the teaching end screen; phones in dark and light |
-| `qr` | `tests/qr-test.cjs` | The QR encoder matches `qrencode` module for module for every doc link and for every size from version 1 to 10 |
+| `play` | `tests/play-test.cjs play` | The 3D view starts; the title and hour 1 say what you'll learn; a new player's first level through the real controls (pick, cable menu, R to run), stars, the case review, the next level and Continue; then every one of the 24 levels solved through the game |
+| `sizes-dark`, `sizes-light` | `tests/play-test.cjs shots dark` (or `light`) | Every screen at phone, tablet, laptop and desktop sizes up to 2560×1440, with nothing spilling off the screen |
+| `worlds` | `tests/worlds-test.cjs` | The simulator's own tests (`tests/sim-test.cjs`: every level fails as built, passes when solved, and teaches its lesson), then each hour's intro and levels in the browser and the city map lighting districts |
+| `booth` | `tests/booth-test.cjs` | Booth mode: `?booth`, the attract screen, a booth run, the idle countdown and reset, the teaching end screen with QR codes and no links out, the on-screen keyboard, today's board, the staff menu, the PIN (salted hash, lockout), the corner hold, `?booth=off` |
+| `settings` | `tests/settings-test.cjs` | Theme, motion, sound and music keys and buttons, remembered after a reload; 44 px HUD buttons; reduced motion respected; Esc and the pause menu; Tab staying in dialogs; keyboard-only play; Engineer mode typing values and the nmcli preview; the sound card; a gamepad |
+| `cases` | `tests/case-test.cjs` | The case review: shuffled options, a wrong answer explained, Static for a wrong answer, the missed question coming back, and the end screen listing it with the answer |
+| `learning` | `tests/learning-test.cjs` | The learning standard: objectives on the title, on every hour card and in this README; why cards held for over 5 s, saying what broke, where to look and the fact with its source; a bot that guesses loses; blocking all https loses the finale; every end screen teaches; How to play in the pause menu; every fact has a source; no network requests |
+| `qr` | `tests/qr-test.cjs` | The QR encoder matches `qrencode` module for module for every doc link in the game |
 
 ```bash
 npm ci
+npm run build
 npm test               # every group
+npm run test:sim       # the simulator alone, in Node (no browser)
 npm run test:worlds    # one group (also test:play, test:sizes, test:booth, test:settings, test:qr, test:cases, test:learning)
 node tests/run-all.cjs booth qr   # any groups by name
 ```
 
-They need Node.js 22+, Google Chrome at `/usr/bin/google-chrome` (set `CHROME_PATH` for another location) and, for the `qr` group, `qrencode` (Fedora: `dnf install qrencode`). `GK_FILE=/path/to/gatekeeper.html` tests another copy of the game. Screenshots go to `shots/`, which git ignores.
+They need Node.js 22+, Google Chrome at `/usr/bin/google-chrome` (set `CHROME_PATH` for another location) and, for the `qr` group, `qrencode` (Fedora: `dnf install qrencode`). The 3D view runs in headless Chrome with its software renderer. `GK_FILE=/path/to/gatekeeper-open.html` tests another copy of the game.
 
-CI runs everything on every pull request and every push to main, on GitHub-hosted runners: it rebuilds the general edition and checks the committed `gatekeeper-open.html` matches, runs every test group above in headless Chrome (one job per group), and runs the security scans (CodeQL, dependency review and a gitleaks secret scan; an OWASP ZAP baseline scan of the game runs on pushes to main and weekly). See [`SECURITY.md`](SECURITY.md) to report a problem.
+CI runs every test group on both editions on every pull request and every push to main, rebuilds the general edition and checks the committed `gatekeeper-open.html` matches, and runs the security scans (CodeQL, dependency review and a gitleaks secret scan; an OWASP ZAP baseline scan runs on pushes to main and weekly). See [`SECURITY.md`](SECURITY.md) to report a problem.
 
 ## How it's made
 
-The whole game is one HTML file: a pixel scene drawn on a canvas, the UI, original chiptune music played with WebAudio, and the fonts and logos embedded as `data:` URLs. There are no runtime dependencies and no network calls; the only dev dependency is `puppeteer-core`, for the tests. Security notes are in [`docs/security.md`](docs/security.md).
+The game is written as ES modules in `src/` and built into one HTML file. The 3D city is drawn with [three.js](https://threejs.org/) (bundled into the file, MIT licence), with bloom, shadows and a day-to-night palette that follows light and dark mode. The network is a small simulator written for the game: links, switches that learn MAC addresses, VLANs, loops, IP addressing, DHCP, routing with TTL, ports, DNS and TLS checks, Ansible playbook runs, OpenShift Routes and NetworkPolicies, and firewalld zones with rich rules. The music and sound effects are synthesised with WebAudio. There are no network calls: the fonts and the logo are embedded as `data:` URLs, and the page's Content Security Policy blocks connections. Development tools: `rolldown` (the bundler), `three` and `puppeteer-core` (the tests). Security notes are in [`docs/security.md`](docs/security.md).
 
 ### What's in the repo
 
 | Path | What |
 | --- | --- |
-| `gatekeeper.html` | The whole game: pixel scene on a canvas, UI, original chiptune music (WebAudio), embedded fonts and logos |
-| `gatekeeper-open.html` | The general edition: the same game without the Red Hat and product logos. Built from `gatekeeper.html` by `tools/brand.cjs`; don't edit it by hand |
-| `tools/brand.cjs` | Writes `gatekeeper-open.html` (`npm run brand`); `npm run brand:check` says if it is out of date |
-| `icon/` | The app icon (`gatekeeper.svg`, a 512 px PNG) and `make-icon.py`, which draws it |
-| `tests/` | The headless tests (see Tests) and `run-all.cjs`, which runs them in parallel |
+| `gatekeeper.html` | The built game, Red Hat edition |
+| `gatekeeper-open.html` | The built game, general edition (no Red Hat logo, community names) |
+| `src/index.html` | The page: layout, styles for dark and light, the HUD and panels |
+| `src/sim.js` | The network simulator (no browser code; the Node tests use it directly) |
+| `src/levels.js` | The eight hours, 24 levels with their solutions and twists, and the case review questions |
+| `src/actions.js`, `src/modes.js` | What the player can do to a network; the playbook, OpenShift, firewall and live-finale modes |
+| `src/scene.js` | The 3D city, districts, racks, cluster and Gate (three.js) |
+| `src/game.js` | Every screen, the level loop, booth mode, the leaderboard and input |
+| `src/facts.js` | The Field guide: every fact with its source, and the product names for each edition |
+| `src/audio.js`, `src/store.js`, `src/qr.js` | Music and sound, saved progress, the QR encoder |
+| `src/assets/` | The embedded Red Hat fonts and the official Red Hat logo |
+| `tools/build.mjs` | Builds `gatekeeper.html` (`npm run build`) |
+| `tools/brand.cjs` | Writes `gatekeeper-open.html` from it |
 | `tools/install-linux.sh` | Launcher install for Linux |
+| `icon/` | The app icon and `make-icon.py`, which draws it |
+| `tests/` | The tests (see Tests) and `run-all.cjs`, which runs them in parallel |
 | `.github/`, `.zap/` | The CI and security workflows, Dependabot settings and the OWASP ZAP rules |
 | `SECURITY.md` | How to report a security problem |
 | `docs/facts.md` | Every fact the game states, with the page it was checked against |
 | `docs/security.md` | Security notes |
 | `docs/screenshots/` | The screenshots in this README |
-| `NOTICE.md`, `licenses/` | Red Hat fonts and logos: where they come from and their terms |
+| `NOTICE.md`, `licenses/` | Red Hat fonts and logo, and three.js: where they come from and their terms |
 
 ### Standards it keeps
 
-- one offline file;
+- one offline file, no network calls;
 - dark by default, a true light mode;
 - Pause motion and `prefers-reduced-motion` respected;
 - nothing flashes more than three times a second;
 - touch targets of at least 44 px;
+- keyboard, touch and gamepad;
 - responsive from phone to ultrawide;
-- official Red Hat brand assets, unchanged;
+- official Red Hat brand assets, unchanged, and only in the Red Hat edition;
+- made-up places, people and addresses (documentation address ranges and `.example` names);
 - every claim checked against the official docs.
 
 ## 🤝 Contribute
@@ -208,12 +200,11 @@ Pull requests are welcome; small ones with one idea each are easiest to review. 
 
 **Help wanted:**
 
-- New cargo shapes and scenes
-- More rule levels for a world
-- Fact cards for more Red Hat products
+- More levels and twists for an hour
+- IPv6, a later night
 - Translations
 
-**Found a bug or a wrong fact?** [Open an issue](https://github.com/befields/gatekeeper/issues) with the browser, the screen size, the world and level, and what you expected to happen. For a fact, include the documentation page that says otherwise.
+**Found a bug or a wrong fact?** [Open an issue](https://github.com/befields/gatekeeper/issues) with the browser, the screen size, the hour and level, and what you expected to happen. For a fact, include the documentation page that says otherwise.
 
 ## Part of the Red Hat Arcade Remix
 
@@ -221,9 +212,11 @@ Gatekeeper is one of the games in the [Red Hat Arcade Remix](https://befields.gi
 
 ## Licence
 
+
 Apache License 2.0 for the code and original content (see `LICENSE`); the exceptions are listed in `NOTICE.md`. These are not covered by it and keep their own terms:
 
-- the official Red Hat and Red Hat product logos (Red Hat trademarks);
-- the Red Hat Display and Red Hat Text fonts (SIL Open Font License 1.1, see `licenses/`).
+- the official Red Hat logo (a Red Hat trademark);
+- the Red Hat Display and Red Hat Text fonts (SIL Open Font License 1.1, see `licenses/`);
+- three.js, bundled into the game (MIT licence, see `licenses/three.js-LICENSE`).
 
-The game code, the pixel art (scene, robot, badges, icon) and the music are original work made for this game. To help, see `CONTRIBUTING.md`.
+The game code, the 3D city, the levels, the icon and the music are original work made for this game. three.js keeps its MIT licence (see `licenses/`). To help, see `CONTRIBUTING.md`.

@@ -1,10 +1,9 @@
 #!/usr/bin/env node
-// Make the general (unbranded) edition of Gatekeeper.
+// Make the general (unbranded) edition of Gatekeeper: Lumen Bay.
 //
-// gatekeeper.html is the Red Hat edition and stays the source of truth. This script
-// writes gatekeeper-open.html: the same game without Red Hat logos or Red Hat wording in
-// the game's own branding. Facts that name Red Hat products stay, because
-// they are facts about those products. Characters keep their red hats.
+// gatekeeper.html is the Red Hat edition, built from src/ by tools/build.mjs. This script
+// writes gatekeeper-open.html: the same game without the Red Hat logo, with the upstream
+// project names (Ansible, OKD) where the Red Hat edition names Red Hat products.
 //
 //   node tools/brand.cjs          write gatekeeper-open.html
 //   node tools/brand.cjs --check  fail if gatekeeper-open.html is out of date
@@ -20,15 +19,10 @@ const OUT = path.join(ROOT, 'gatekeeper-open.html');
 
 // [match (string or RegExp), replacement]
 const RULES = [
-  // All official logos (Red Hat and product logos): drop the embedded SVGs.
-  [/const LOGOS = \{\n  rh: \[[^\n]*\n  tas: [^\n]*\n  acs: [^\n]*\n  ocp: [^\n]*\n  pipe: [^\n]*\n\};\nfunction logo\(k, cls, alt\) \{[^\n]*\}/,
-   'const LOGOS = {};\nfunction logo() { return \'\'; } // general edition: no logos'],
-  ['// ================= brand: official Red Hat logos (reverse on dark, standard on light) =================',
-   '// ================= brand: general edition, no logos ================='],
-  ['<title>Gatekeeper · A Red Hat arcade game</title>', '<title>Gatekeeper · An open source arcade game</title>'],
-  ['<h2 class="sr">Gatekeeper, a Red Hat container supply-chain arcade game</h2>',
-   '<h2 class="sr">Gatekeeper, a container supply-chain arcade game</h2>'],
-  ['hold the top-left corner (where the Red Hat logo and the score are)', 'hold the top-left corner (where the score is)'],
+  // The edition settings: the Red Hat logo goes, and product names switch to the upstream projects.
+  [/window\.GK_EDITION=\{name:'redhat',logo:\["data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+","data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+"\]\};/,
+   "window.GK_EDITION={name:'open',logo:null};"],
+  ['<title>Gatekeeper: Lumen Bay · A Red Hat arcade game</title>', '<title>Gatekeeper: Lumen Bay · An open source arcade game</title>'],
 ];
 
 function build() {

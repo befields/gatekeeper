@@ -1,92 +1,61 @@
-// Settings: the Sound card (two volume sliders that persist), Tab staying inside an open card,
-// and the optional staff PIN (set, confirm, wrong tries, lockout, re-lock on close).
-const puppeteer = require('puppeteer-core');
-const path = require('path');
-const file = 'file://' + (process.env.GK_FILE || path.join(__dirname, '..', 'gatekeeper.html'));
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const fails = [];
-const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) fails.push(what); };
-
+// settings: theme, motion, sound and music keys and buttons, saved across reloads; reduced motion
+// by default; Esc and the menu; How to play from the pause menu; Tab stays in dialogs;
+// Engineer mode types values; keyboard-only play.
+const { browser, page, wait, check, clickCard, cardText, done } = require('./lib.cjs');
 (async () => {
-  const b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new' });
-  const errs = [];
-  const p = await b.newPage(); p.on('pageerror', (e) => errs.push(String(e)));
-  await p.setViewport({ width: 1366, height: 768 });
-  await p.evaluateOnNewDocument(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('gatekeeper-proto', JSON.stringify({ theme: 'dark', music: false, sfx: false, howSeen: true })); } });
-  await p.goto(file + '?booth=off'); await wait(500);
-  const ev = (fn, ...a) => p.evaluate(fn, ...a);
-  const clickText = (t) => ev((t) => { const x = [...document.querySelectorAll('#card button')].find((e) => e.textContent.trim() === t); if (!x) throw new Error('no button ' + t); x.click(); }, t);
-  const titleNow = () => ev(() => document.getElementById('cardTitle').textContent);
-  const staffKeys = async () => { await p.keyboard.down('Control'); await p.keyboard.down('Alt'); await p.keyboard.press('s'); await p.keyboard.up('Alt'); await p.keyboard.up('Control'); await wait(150); };
-  const digits = async (d) => { for (const k of d) await p.keyboard.press(k); await wait(150); };
-
-  // ---- Sound ----
-  await clickText('Sound'); await wait(150);
-  check((await titleNow()) === 'Sound' && (await ev(() => document.querySelectorAll('#card input[type=range]').length)) === 2, 'the title has a Sound card with two volume sliders');
-  await ev(() => { const s = document.getElementById('vol-music'); s.value = '30'; s.dispatchEvent(new Event('input')); const e = document.getElementById('vol-sfx'); e.value = '55'; e.dispatchEvent(new Event('input')); });
-  check(await ev(() => store.vol.music === 30 && store.vol.sfx === 55 && Math.abs(vol('music') - .3) < 1e-9 && document.querySelector('label[for=vol-music]').textContent.includes('30%')), 'moving the sliders sets and shows the music and effects volumes');
-  await p.focus('#vol-music'); await p.keyboard.press('Escape'); await wait(150);
-  check((await titleNow()) === 'GATEKEEPER', 'Esc on a slider goes back');
-  await p.reload(); await wait(500);
-  check(await ev(() => vol('music') === .3 && vol('sfx') === .55), 'the volumes survive a reload');
-  await clickText('Start'); await wait(150); await ev(() => document.querySelectorAll('.world')[0].click()); await wait(150); await clickText('Open the gate'); await wait(400);
-  await p.keyboard.press('Escape'); await wait(150);
-  check(await ev(() => [...document.querySelectorAll('#card button')].some((x) => x.textContent === 'Sound')), 'the pause menu has Sound too');
-  await clickText('Sound'); await wait(100); await clickText('Done'); await wait(100);
-  check((await titleNow()) === 'Paused' && (await ev(() => S.mode)) === 'paused', 'Done on the Sound card goes back to the pause menu, still paused');
-  await clickText('Quit to main menu'); await wait(150);
-
-  // ---- Tab stays inside the card ----
-  const inside = [];
-  for (let i = 0; i < 9; i++) { await p.keyboard.press('Tab'); inside.push(await ev(() => document.getElementById('card').contains(document.activeElement))); }
-  await p.keyboard.down('Shift'); for (let i = 0; i < 9; i++) { await p.keyboard.press('Tab'); inside.push(await ev(() => document.getElementById('card').contains(document.activeElement))); } await p.keyboard.up('Shift');
-  check(inside.every(Boolean), 'Tab and Shift+Tab never leave the open card');
-  await ev(() => { const f = [...document.querySelectorAll('#card button')]; f[f.length - 1].focus(); }); await p.keyboard.press('Tab');
-  check(await ev(() => document.activeElement === document.querySelector('#card button')), 'Tab from the last button wraps to the first');
-
-  // ---- Staff PIN ----
-  await staffKeys();
-  check((await titleNow()) === 'Booth settings', 'with no PIN set, Ctrl+Alt+S opens the staff menu straight away');
-  await clickText('Set a PIN'); await wait(100);
-  await digits('1234'); check((await titleNow()) === 'Enter it again', 'four digits move on to the confirmation');
-  await digits('9999'); check((await titleNow()) === 'Choose a PIN' && (await ev(() => document.querySelector('#card .err').textContent)).includes('didn’t match'), 'a different confirmation starts over with a message');
-  await digits('1234'); await digits('1234');
-  const saved = await ev(() => ({ t: document.getElementById('cardTitle').textContent, pin: store.staffPin, raw: localStorage.getItem('gatekeeper-proto') }));
-  check(saved.t === 'Booth settings' && saved.pin && saved.pin.hash && !saved.raw.includes('"1234"') && !saved.raw.includes(':1234'), 'the PIN is saved as a salted hash, never as the digits');
-  await clickText('Close'); await wait(150);
-  await staffKeys();
-  check((await titleNow()) === 'Staff PIN', 'with a PIN set, Ctrl+Alt+S asks for it');
-  await ev(() => [...document.querySelectorAll('.pinpad button')].find((x) => x.textContent === '5').click());
-  check(await ev(() => document.querySelectorAll('.pindots span.on').length === 1), 'the on-screen keypad fills the dots');
-  await ev(() => [...document.querySelectorAll('.pinpad button')].find((x) => x.getAttribute('aria-label') === 'Delete').click());
-  check(await ev(() => document.querySelectorAll('.pindots span.on').length === 0), 'Delete takes a digit back');
-  await digits('0000');
-  check((await ev(() => document.querySelector('#card .err').textContent)).includes('2 tries left'), 'a wrong PIN says how many tries are left');
-  await digits('0000'); await digits('0000');
-  const locked = await ev(() => ({ msg: document.querySelector('#card .err').textContent, dis: [...document.querySelectorAll('.pinpad button')].every((x) => x.disabled) }));
-  check(locked.msg.includes('Locked for') && locked.dis, 'three wrong tries lock the keypad for a minute');
-  await digits('1234');
-  check((await titleNow()) === 'Staff PIN', 'the right PIN does nothing while locked');
-  await ev(() => { store.pinLock = 0; save(); }); await clickText('Cancel'); await wait(100); await staffKeys();
-  await digits('1234');
-  check((await titleNow()) === 'Booth settings', 'the right PIN opens the staff menu');
-  await clickText('Volume'); await wait(100); await clickText('Done'); await wait(100);
-  check((await titleNow()) === 'Booth settings', 'Volume and back stays in the staff menu without asking again');
-  await p.keyboard.press('Escape'); await wait(150); await staffKeys();
-  check((await titleNow()) === 'Staff PIN', 'leaving the staff menu any way locks it again');
-  await digits('1234'); await clickText('Remove the PIN'); await wait(100);
-  check(await ev(() => !store.staffPin && !JSON.parse(localStorage.getItem('gatekeeper-proto')).staffPin), 'staff can remove the PIN');
-
-  // ---- Gamepads blocked by a permissions policy (an embed without allow="gamepad"): no errors, the game keeps running ----
-  const gp = await b.newPage(); const gpErrs = []; gp.on('pageerror', (e) => gpErrs.push(String(e)));
-  await gp.evaluateOnNewDocument(() => { navigator.getGamepads = () => { throw new DOMException("Failed to execute 'getGamepads' on 'Navigator': Access to the feature \"gamepad\" is disallowed by permissions policy.", 'SecurityError'); }; });
-  await gp.goto(file + '?booth=off'); await wait(600);
-  const t0 = await gp.evaluate(() => last); await wait(300); const t1 = await gp.evaluate(() => last);
-  check(!gpErrs.length && t1 > t0, `with gamepads blocked by a permissions policy the frame loop keeps running with no page errors${gpErrs.length ? ': ' + gpErrs[0] : ''}`);
-  await gp.close();
-
-  await b.close();
-  check(!errs.length, `no page errors${errs.length ? ': ' + errs.join(' | ') : ''}`);
-  console.log(fails.length ? `\n${fails.length} failed` : '\nall settings checks passed');
-  if (fails.length) process.exitCode = 1;
+  const b = await browser();
+  const p = await page(b, { theme: 'dark', motion: 'on', sfx: true, music: true });
+  const st = () => p.evaluate(() => ({ theme: document.documentElement.dataset.theme, motion: document.documentElement.dataset.motion, sfx: document.getElementById('bSound').getAttribute('aria-pressed'), music: document.getElementById('bMusic').getAttribute('aria-pressed') }));
+  await p.keyboard.press('l'); await p.keyboard.press('m'); await p.keyboard.press('o'); await p.keyboard.down('Shift'); await p.keyboard.press('O'); await p.keyboard.up('Shift'); await wait(100);
+  let s = await st();
+  check(s.theme === 'light' && s.motion === 'paused' && s.sfx === 'false' && s.music === 'false', `L, M, O and Shift+O switch theme, motion, sound and music (${JSON.stringify(s)})`);
+  await p.reload(); await wait(600); s = await st();
+  check(s.theme === 'light' && s.motion === 'paused' && s.sfx === 'false' && s.music === 'false', 'the settings are remembered after a reload');
+  for (const id of ['bTheme', 'bMotion', 'bSound', 'bMusic']) await p.evaluate((i) => document.getElementById(i).click(), id);
+  s = await st();
+  check(s.theme === 'dark' && s.motion === 'on' && s.sfx === 'true' && s.music === 'true', 'the HUD buttons switch them back');
+  check(await p.evaluate(() => [...document.querySelectorAll('#hud button')].every((x) => x.getAttribute('aria-label') && x.getBoundingClientRect().width >= 44 && x.getBoundingClientRect().height >= 44)), 'HUD buttons are labelled and at least 44 px');
+  // reduced motion: paused by default
+  const r = await page(b, null, { media: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  check(await r.evaluate(() => document.documentElement.dataset.motion === 'paused'), 'with reduced motion set in the system, motion starts paused');
+  // Esc menu, How to play from pause, restart, quit
+  await p.evaluate(() => GK.startLevel('3-1')); await wait(200);
+  await p.keyboard.press('Escape'); await wait(100);
+  check(/Paused/.test(await cardText(p)), 'Esc pauses with a menu');
+  await clickCard(p, /How to play/); await wait(50);
+  check(/Run traffic/.test(await cardText(p)) && /Fix it and run again/.test(await cardText(p)), 'How to play is reachable from the pause menu');
+  await clickCard(p, /Got it/); await wait(50);
+  check(/Paused/.test(await cardText(p)), 'and goes back to the pause menu');
+  await p.keyboard.press('Escape'); await wait(50);
+  check(await p.evaluate(() => document.getElementById('screen').hidden), 'Esc again resumes');
+  // Tab stays inside the open dialog
+  await p.keyboard.press('Escape'); await wait(50);
+  for (let i = 0; i < 12; i++) await p.keyboard.press('Tab');
+  check(await p.evaluate(() => document.getElementById('card').contains(document.activeElement)), 'Tab stays inside an open dialog');
+  await p.keyboard.press('Escape');
+  // keyboard-only: pick a device and set a value with the keyboard
+  await p.evaluate(() => GK.startLevel('3-1')); await wait(100);
+  await p.evaluate(() => [...document.querySelectorAll('#inspect .dev')].find((b) => b.textContent === 'Clinic PC').focus()); await p.keyboard.press('Enter'); await wait(50);
+  check(await p.evaluate(() => !!document.querySelector('#inspect select')), 'Enter on a device in the list opens its settings');
+  // Apprentice gives lists; the right answer is not always first
+  const firsts = await p.evaluate(() => { GK.startLevel('3-1'); [...document.querySelectorAll('#inspect .dev')].find((b) => b.textContent === 'Clinic PC').click(); return [...document.querySelectorAll('#inspect select')].map((s) => [...s.options].slice(1).map((o) => o.value)); });
+  check(firsts.length >= 2 && firsts[0].length >= 4, `Apprentice mode lists values to choose from (${firsts.map((x) => x.length).join(',')} options)`);
+  // Engineer: text boxes instead of lists
+  const e = await page(b, { mode: 'engineer' });
+  const eng = await e.evaluate(() => { GK.startLevel('3-1'); [...document.querySelectorAll('#inspect .dev')].find((b) => b.textContent === 'Clinic PC').click(); return { inputs: document.querySelectorAll('#inspect input[type=text]').length, selects: document.querySelectorAll('#inspect select').length }; });
+  check(eng.inputs >= 2 && eng.selects === 0, `Engineer mode asks you to type every value (${JSON.stringify(eng)})`);
+  await e.type('#inspect input[type=text]', '10.3.0.20'); await e.keyboard.press('Enter'); await wait(50);
+  check(await e.evaluate(() => GK.S.net.nodes.clinic.nic.ip === '10.3.0.20'), 'a typed value is applied');
+  check(/nmcli connection modify eth0 ipv4.method manual ipv4.addresses 10.3.0.20\/24/.test(await e.evaluate(() => document.getElementById('inspect').textContent)), 'the inspector shows the same change as an nmcli command');
+  // the sound card
+  await p.evaluate(() => GK.title()); await clickCard(p, /^Sound$/); await wait(50);
+  check(await p.evaluate(() => document.querySelectorAll('#card input[type=range]').length === 2), 'the sound card has music and effects volume');
+  // gamepad: Start opens the menu
+  const g = await page(b, {});
+  await g.evaluate(() => { GK.startLevel('1-1'); const btns = Array.from({ length: 17 }, () => ({ pressed: false })); btns[9] = { pressed: true }; navigator.getGamepads = () => [{ buttons: btns, axes: [0, 0] }]; });
+  // the game reads the pad once per animation frame; with the software renderer a frame can take longer than a fixed sleep, so wait for the menu
+  await g.waitForFunction(() => !document.getElementById('screen').hidden && /Paused/.test(document.getElementById('card').textContent), { timeout: 5000 }).catch(() => {});
+  check(/Paused/.test(await cardText(g)), 'a gamepad’s Start button opens the menu');
+  check(![p, r, e, g].some((x) => x.errs.length), `no page errors ${[p, r, e, g].flatMap((x) => x.errs).join(' | ')}`);
+  await b.close(); done();
 })().catch((e) => { console.error(e); process.exit(1); });

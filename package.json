@@ -2,11 +2,13 @@
   "name": "gatekeeper",
   "version": "1.0.0",
   "private": true,
-  "description": "Gatekeeper: a Red Hat container supply-chain arcade game in one offline HTML file",
+  "description": "Gatekeeper: Lumen Bay, a 3D networking arcade game in one offline HTML file",
   "scripts": {
+    "build": "node tools/build.mjs",
     "brand": "node tools/brand.cjs",
     "brand:check": "node tools/brand.cjs --check",
     "test": "node tests/run-all.cjs",
+    "test:sim": "node tests/sim-test.cjs",
     "test:play": "node tests/run-all.cjs play",
     "test:sizes": "node tests/run-all.cjs sizes-dark sizes-light",
     "test:worlds": "node tests/run-all.cjs worlds",
@@ -17,7 +19,9 @@
     "test:qr": "node tests/run-all.cjs qr"
   },
   "devDependencies": {
-    "puppeteer-core": "26.1.0"
+    "puppeteer-core": "26.1.0",
+    "rolldown": "1.4.0",
+    "three": "0.187.0"
   },
   "engines": {
     "node": ">=22"
