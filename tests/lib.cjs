@@ -10,13 +10,16 @@ async function browser() {
   return puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 }
 // A page with a given saved state. Records page errors and console errors.
+// Wait until the game has started (it sets window.GK last), not a guessed number of milliseconds:
+// on a slow machine the 1 MB page and its software-rendered 3D view take longer to start.
+async function ready(p) { await p.waitForFunction(() => window.GK && document.getElementById('screen'), { timeout: 20000 }); await wait(100); }
 async function page(b, store = {}, { q = '', w = 1366, h = 800, media = [] } = {}) {
   const p = await b.newPage(); p.errs = [];
   p.on('pageerror', (e) => p.errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') p.errs.push(m.text()); });
   await p.setViewport({ width: w, height: h });
   if (media.length) await p.emulateMediaFeatures(media);
   await p.evaluateOnNewDocument((s) => { if (sessionStorage.getItem('gk-init')) return; sessionStorage.setItem('gk-init', '1'); if (s) localStorage.setItem('gatekeeper-lumen-bay', JSON.stringify(s)); else localStorage.removeItem('gatekeeper-lumen-bay'); }, store === null ? null : { music: false, sfx: false, motion: 'paused', ...store });
-  await p.goto(url(q)); await wait(700);
+  await p.goto(url(q)); await ready(p);
   return p;
 }
 // Click the button in the open card whose text matches.
@@ -86,4 +89,4 @@ const LEGIBLE = () => {
   return [...new Set(bad)].slice(0, 12);
 };
 function done() { console.log(fails.length ? `\n${fails.length} failed:\n${fails.join('\n')}` : '\nall passed'); if (fails.length) process.exitCode = 1; }
-module.exports = { browser, page, wait, check, fails, clickCard, cardText, SOLVE, LEGIBLE, done, url, FILE };
+module.exports = { browser, page, ready, wait, check, fails, clickCard, cardText, SOLVE, LEGIBLE, done, url, FILE };

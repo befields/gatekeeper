@@ -1,7 +1,7 @@
 // play: a new player's first level through the real controls, then every level solved;
 // shots: every screen at phone, tablet and desktop sizes, in one theme, with no overflow; then a walk through
 // every card and every level, opening every device and cable, with every text and dropdown option legible.
-const { browser, page, wait, check, clickCard, cardText, SOLVE, LEGIBLE, done } = require('./lib.cjs');
+const { browser, page, ready, wait, check, clickCard, cardText, SOLVE, LEGIBLE, done } = require('./lib.cjs');
 const mode = process.argv[2] || 'play', theme = process.argv[3] || 'dark';
 (async () => {
   const b = await browser();
@@ -65,7 +65,7 @@ const mode = process.argv[2] || 'play', theme = process.argv[3] || 'dark';
     }
     for (const mode of ['apprentice', 'engineer']) {
       await p.evaluate((m) => { GK.S || GK.newRun('story'); localStorage.setItem('gatekeeper-lumen-bay', JSON.stringify({ ...JSON.parse(localStorage.getItem('gatekeeper-lumen-bay') || '{}'), mode: m })); }, mode);
-      await p.reload(); await wait(700);
+      await p.reload(); await ready(p);
       const ids = await p.evaluate(() => GK.LEVELS.map((l) => l.id));
       for (const id of mode === 'apprentice' ? ids : ids.filter((x) => /^[1-6]-/.test(x))) {
         await p.evaluate((x) => { GK.newRun('story'); GK.startLevel(x); }, id); await wait(120);

@@ -1,7 +1,7 @@
 // settings: theme, motion, sound and music keys and buttons, saved across reloads; reduced motion
 // by default; Esc and the menu; How to play from the pause menu; Tab stays in dialogs;
 // Engineer mode types values; keyboard-only play.
-const { browser, page, wait, check, clickCard, cardText, done } = require('./lib.cjs');
+const { browser, page, ready, wait, check, clickCard, cardText, done } = require('./lib.cjs');
 (async () => {
   const b = await browser();
   const p = await page(b, { theme: 'dark', motion: 'on', sfx: true, music: true });
@@ -9,7 +9,7 @@ const { browser, page, wait, check, clickCard, cardText, done } = require('./lib
   await p.keyboard.press('l'); await p.keyboard.press('m'); await p.keyboard.press('o'); await p.keyboard.down('Shift'); await p.keyboard.press('O'); await p.keyboard.up('Shift'); await wait(100);
   let s = await st();
   check(s.theme === 'light' && s.motion === 'paused' && s.sfx === 'false' && s.music === 'false', `L, M, O and Shift+O switch theme, motion, sound and music (${JSON.stringify(s)})`);
-  await p.reload(); await wait(600); s = await st();
+  await p.reload(); await ready(p); s = await st();
   check(s.theme === 'light' && s.motion === 'paused' && s.sfx === 'false' && s.music === 'false', 'the settings are remembered after a reload');
   for (const id of ['bTheme', 'bMotion', 'bSound', 'bMusic']) await p.evaluate((i) => document.getElementById(i).click(), id);
   s = await st();
