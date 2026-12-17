@@ -908,7 +908,7 @@ function endScreen(how) {
     if (touched.length) c.append(h('h3', { text: 'You started on:' }), h('ul', {}, ...touched.map((hr) => h('li', { text: `${hr.name}: ${hr.learn[0]}` }))));
     if (!learned.length && !touched.length) c.append(h('p', { text: `Tonight you’d learn to ${HOURS[0].learn[0]}, and more.` }));
     if (S.misses.length) c.append(h('h3', { text: 'Worth another look' }), h('ul', { class: 'misses' }, ...S.misses.map((m) => { const q = REVIEW[m.id]; return h('li', {}, h('b', { text: q.q }), h('span', { text: ` Answer: ${q.options[q.answer]}. ` }), q.why); })));
-    c.append(h('h3', { text: 'Next step' }), h('p', { text: won ? (engineer() ? 'Try Night Shift: endless incidents, two minutes each.' : 'Play again in Engineer mode, where you type every value.') : nextHour ? `Next: ${nextHour.name}, ${nextHour.topic.toLowerCase()}.` : 'Replay any hour from the city map.' }));
+    c.append(h('h3', { text: 'Next step' }), h('p', { text: won ? (engineer() ? 'Try Night Shift: endless incidents, two minutes each.' : 'Play again in Engineer mode, where you type every value.') : nextHour ? `Next: ${nextHour.name}: ${nextHour.topic}.` : 'Replay any hour from the city map.' }));
     const docs = h('ul', { class: 'docs' }, ...NEXT.map(([l, u]) => h('li', {}, docLink(l, u), booth ? h('span', { class: 'qr' }, qrSvg(u)) : null)));
     c.append(docs);
     const btns = h('div', { class: 'btns' });
