@@ -20,6 +20,8 @@ function h(tag, props = {}, ...kids) {
     else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v === true ? '' : v);
   }
   for (const c of kids.flat()) if (c != null && c !== false) e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  // command blocks wrap only between words, never inside one like --add-service=http
+  if (tag === 'pre' && /\bcmd\b/.test(props && props.class || '') && props.text != null) e.replaceChildren(...String(props.text).split(/( +|\n)/).map((t) => (t && !/^( +|\n)$/.test(t) ? h('span', { class: 'w', text: t }) : document.createTextNode(t))));
   return e;
 }
 const btn = (text, onclick, cls = 'sec', extra = {}) => h('button', { type: 'button', class: cls, onclick: (e) => { sfx.click(); onclick(e); }, ...extra }, text);
@@ -42,7 +44,14 @@ const CHECK = {
 };
 const LAYER_FACT = { pb: 'ansible', os: 'netpol', 1: 'wire', 2: 'vlan', 3: 'route', 4: 'ports', 7: 'dns', 0: 'vlan' };
 const KIND = { host: 'Building', server: 'Server', switch: 'Switch', router: 'Router', ap: 'Access point', cloud: 'Uplink' };
-const MAC = (id) => { const i = (hash(id) % 200) + 16; return `00:00:5E:00:53:${i.toString(16).toUpperCase().padStart(2, '0')}`; };
+const MEDIUM = (m) => (m === 'wifi' ? 'Wi-Fi' : m === 'fiber' ? 'Fiber' : m === 'copper' ? 'Copper' : String(m));
+// Documentation MACs (RFC 9542), one per device and never shared within a level: a clash steps to the next free value.
+const MAC = (id) => {
+  const net = S && S.net; if (!net) return '00:00:5E:00:53:00';
+  if (!net.macs) { net.macs = {}; for (const k of Object.keys(net.nodes).sort()) MAC(k); }
+  if (!net.macs[id]) { const used = new Set(Object.values(net.macs)); let i = (hash(id) % 200) + 16; while (used.has(i)) i = i >= 255 ? 16 : i + 1; net.macs[id] = i; }
+  return `00:00:5E:00:53:${net.macs[id].toString(16).toUpperCase().padStart(2, '0')}`;
+};
 
 // ================= settings =================
 const params = new URLSearchParams(location.search);
@@ -330,7 +339,7 @@ function padInspector(box, id) {
 }
 function linkInspector(box, l) {
   const A = S.net.nodes[l.a], B = S.net.nodes[l.b], d = dist(S.net, l.a, l.b), st = S.results ? S.results.P.up[l.id] : null;
-  box.append(back(), h('h3', { text: `${cap(l.medium)} link` }), h('p', { text: `${A.name} ↔ ${B.name} · ${d} m` }),
+  box.append(back(), h('h3', { text: `${MEDIUM(l.medium)} link` }), h('p', { text: `${A.name} ↔ ${B.name} · ${d} m` }),
     h('p', { class: st ? (st.up ? 'okt' : 'badt') : '' , text: st ? (st.up ? 'Link light: on' : `Link light: off. ${cap(st.why)}`) : l.cut ? `Damaged: ${l.cutWhy}` : 'Link light: run traffic to check' }));
   if (l.stray) box.append(h('p', { class: 'hint', text: 'Nobody planned this cable.' }));
   if (l.placed || l.cut || l.stray) box.append(btn('Remove this cable', () => { if (act(['unlink', l.id], 'Cable removed')) pick(null); }, 'sec danger'));
@@ -362,7 +371,7 @@ function macTable(box, n) {
 function cablesEditor(box, n) {
   const L = S.level, ls = linksOf(S.net, n.id);
   if (ls.length) box.append(h('h4', { text: 'Cables' }), h('ul', { class: 'cables' }, ...ls.map((l) => { const o = S.net.nodes[other(l, n.id)], st = S.results && S.results.P.up[l.id];
-    return h('li', {}, btn(`${cap(l.medium)} to ${o.name} · ${dist(S.net, l.a, l.b)} m`, () => pick({ type: 'link', id: l.id }), 'link'), st ? h('span', { class: st.up ? 'okt' : 'badt', text: st.up ? ' light on' : ' light off' }) : l.cut ? h('span', { class: 'badt', text: ' damaged' }) : null); })));
+    return h('li', {}, btn(`${MEDIUM(l.medium)} to ${o.name} · ${dist(S.net, l.a, l.b)} m`, () => pick({ type: 'link', id: l.id }), 'link'), st ? h('span', { class: st.up ? 'okt' : 'badt', text: st.up ? ' light on' : ' light off' }) : l.cut ? h('span', { class: 'badt', text: ' damaged' }) : null); })));
   if (!canCable() || n.kind === 'cloud') return;
   const others = Object.values(S.net.nodes).filter((o) => o.id !== n.id && !findLink(S.net, n.id, o.id));
   if (!others.length) return;
@@ -375,7 +384,7 @@ function cablesEditor(box, n) {
     if ((L.tools || []).includes('copper')) meds.push('copper');
     if ((L.tools || []).includes('fiber')) meds.push('fiber');
     if ((L.tools || []).includes('ap') && (n.kind === 'ap' || S.net.nodes[t].kind === 'ap')) meds.push('wifi');
-    for (const m of meds) media.append(btn(`${m === 'wifi' ? 'Wi-Fi' : cap(m)} · ${linkCost(S.net, n.id, t, m)}`, () => { if (act(['link', n.id, t, m], `${cap(m)} cable run`)) { S.target = null; renderRight(); } }, 'chip'));
+    for (const m of meds) media.append(btn(`${MEDIUM(m)} · ${linkCost(S.net, n.id, t, m)}`, () => { if (act(['link', n.id, t, m], m === 'wifi' ? 'Wi-Fi link made' : `${MEDIUM(m)} cable run`)) { S.target = null; renderRight(); } }, 'chip'));
   };
   sel.onchange = draw; box.append(sel, media); draw();
 }
@@ -654,7 +663,7 @@ function playbookPanel(box) {
   const ms = h('select', { id: 'pbmod' }, h('option', { value: '', text: '— choose —' }), ...shuffled(L.play.module, 'm').map(([k, name]) => h('option', { value: k, text: name, selected: p.module === k })));
   ms.onchange = () => sp('module', ms.value);
   g.append(h('label', { class: 'field', for: 'pbmod' }, h('span', { text: 'Module' }), ms));
-  p.vlans.forEach((v, i) => g.append(h('div', { class: 'row2' }, valueInput(`VLAN ${i + 1} id`, v.vlan_id, ['1', '20', '30', '99'], (x) => { v.vlan_id = x === '' ? '' : +x; renderRight(); }, 'num'), valueInput('name', v.name, shuffled(VLAN_NAMES, 'n' + i), (x) => { v.name = x; renderRight(); }))));
+  p.vlans.forEach((v, i) => g.append(h('div', { class: 'row2 idname' }, valueInput(`VLAN ${i + 1} id`, v.vlan_id, ['1', '20', '30', '99'], (x) => { v.vlan_id = x === '' ? '' : +x; renderRight(); }, 'num'), valueInput('name', v.name, shuffled(VLAN_NAMES, 'n' + i), (x) => { v.name = x; renderRight(); }))));
   g.append(valueInput('state', p.state, shuffled(L.play.state, 's'), (v) => sp('state', v)));
   box.append(g, h('pre', { class: 'cmd yaml', 'aria-label': 'The playbook', text: playYaml(p) }));
 }

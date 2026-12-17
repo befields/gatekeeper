@@ -1,6 +1,7 @@
 // play: a new player's first level through the real controls, then every level solved;
-// shots: every screen at phone, tablet and desktop sizes, in one theme, with no overflow.
-const { browser, page, wait, check, clickCard, cardText, SOLVE, done } = require('./lib.cjs');
+// shots: every screen at phone, tablet and desktop sizes, in one theme, with no overflow; then a walk through
+// every card and every level, opening every device and cable, with every text and dropdown option legible.
+const { browser, page, wait, check, clickCard, cardText, SOLVE, LEGIBLE, done } = require('./lib.cjs');
 const mode = process.argv[2] || 'play', theme = process.argv[3] || 'dark';
 (async () => {
   const b = await browser();
@@ -56,6 +57,47 @@ const mode = process.argv[2] || 'play', theme = process.argv[3] || 'dark';
     const p = await page(b, { theme });
     const t = await p.evaluate(() => document.documentElement.dataset.theme);
     check(t === theme, `the ${theme} theme applies`);
+    // the walk: every card, then every level with every device and cable opened, all legible
+    const legible = async (what) => { const bad = await p.evaluate(LEGIBLE); check(!bad.length, `${theme} ${what}: every text and option legible ${bad.join(' | ')}`); };
+    await legible('title');
+    for (const [name, re] of [['How to play', /How to play/], ['City map', /City map/], ['Field guide', /Field guide/], ['Leaderboard', /Leaderboard/], ['Sound', /^Sound$/]]) {
+      await p.evaluate(() => GK.title()); await wait(50); await clickCard(p, re); await wait(100); await legible(name);
+    }
+    for (const mode of ['apprentice', 'engineer']) {
+      await p.evaluate((m) => { GK.S || GK.newRun('story'); localStorage.setItem('gatekeeper-lumen-bay', JSON.stringify({ ...JSON.parse(localStorage.getItem('gatekeeper-lumen-bay') || '{}'), mode: m })); }, mode);
+      await p.reload(); await wait(700);
+      const ids = await p.evaluate(() => GK.LEVELS.map((l) => l.id));
+      for (const id of mode === 'apprentice' ? ids : ids.filter((x) => /^[1-6]-/.test(x))) {
+        await p.evaluate((x) => { GK.newRun('story'); GK.startLevel(x); }, id); await wait(120);
+        await legible(`${mode} ${id}`);
+        const n = await p.evaluate(() => document.querySelectorAll('#inspect .dev').length);
+        const macs = [];
+        for (let i = 0; i < n; i++) {
+          const name = await p.evaluate((k) => { const d = document.querySelectorAll('#inspect .dev')[k]; if (!d) return null; const t = d.textContent; d.click(); return t; }, i); if (!name) continue;
+          await wait(40);
+          check(await p.evaluate(() => !!document.querySelector('#inspect h3, #inspect h4')), `${mode} ${id} ${name}: its settings open`);
+          await legible(`${mode} ${id} ${name}`);
+          const mac = await p.evaluate(() => ((document.querySelector('#inspect') || {}).textContent || '').match(/MAC ([0-9A-F:]{17})/)); if (mac) macs.push(mac[1]);
+          const cables = await p.evaluate(() => [...document.querySelectorAll('#inspect button.link')].filter((x) => !/All devices/.test(x.textContent)).length);
+          for (let c = 0; c < cables; c++) {
+            await p.evaluate((k) => [...document.querySelectorAll('#inspect button.link')].filter((x) => !/All devices/.test(x.textContent))[k]?.click(), c); await wait(30);
+            await legible(`${mode} ${id} ${name} cable ${c + 1}`);
+            await p.evaluate((k) => { const back = [...document.querySelectorAll('#inspect button.link')].find((x) => /All devices/.test(x.textContent)); back && back.click(); document.querySelectorAll('#inspect .dev')[k]?.click(); }, i); await wait(30);
+          }
+          await p.evaluate(() => [...document.querySelectorAll('#inspect button.link')].find((x) => /All devices/.test(x.textContent))?.click()); await wait(30);
+        }
+        check(new Set(macs).size === macs.length, `${mode} ${id}: every device has its own MAC address ${macs.join(' ')}`);
+        if (mode === 'apprentice') {
+          if (!/^[78]-/.test(id)) { await p.evaluate(() => GK.run()); for (let k = 0; k < 40 && await p.evaluate(() => GK.busy()); k++) await wait(50); await wait(50); if (await p.evaluate(() => GK.card() === 'why')) await legible(`${id} why card`); }
+          const end = await p.evaluate(SOLVE, id);
+          if (end === 'levelEnd') { await legible(`${id} level end`); await clickCard(p, /Case review|Continue|Next/); await wait(80); await legible(`${id} after the level`); }
+          await p.evaluate(() => { const m = document.querySelector('#card .cta'); if (GK.card() === 'why' && m) m.click(); });
+        }
+      }
+    }
+    await p.evaluate(() => { GK.newRun('story'); GK.startLevel('1-1'); }); await p.keyboard.press('Escape'); await wait(80); await legible('pause menu');
+    for (const how of ['won', 'lost', 'quit']) { await p.evaluate((h) => GK.end(h), how); await wait(80); await legible(`end screen (${how})`); }
+    check(!p.errs.length, `${theme} walk: no page errors ${p.errs.join(' | ')}`);
   }
   await b.close(); done();
 })().catch((e) => { console.error(e); process.exit(1); });
