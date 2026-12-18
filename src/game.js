@@ -6,7 +6,7 @@ import { run, linksOf, other, dist, linkCost, DEVICE_COST, LIMITS, cidr } from '
 import { checkPlaybook, openshiftRun, gateEvaluate, firewallFrom, liveTimeline, HIT, VLAN_NAMES } from './modes.js';
 import { gateVerdict } from './sim.js';
 import { FACTS, NEXT, NAMES, EDITION } from './facts.js';
-import { store, save, today } from './store.js';
+import { store, save, today, setDemoActive } from './store.js';
 import { sfx, music, setAudio, audioState, vol } from './audio.js';
 import { qrSvg, QR } from './qr.js';
 
@@ -515,6 +515,8 @@ async function runTraffic(auto = false) {
   if (L.kind === 'gate') return L.live ? startWave() : runGateUI();
   busy = true; $('bRun').disabled = true;
   const res = run(S.net, L.tickets); S.results = res;
+  // the run belongs to this level: if the player leaves it while packets fly (the title, a restart), stop quietly
+  const S0 = S, net0 = S.net, gone = () => S !== S0 || !S || S.net !== net0;
   scene.syncLinks(S.net, res.P.up); scene.markFail(null);
   S.events = [];
   if (res.storms.length) { S.events.push({ text: 'A broadcast storm: frames are looping between switches and flooding every port.', cls: 'bad' }); scene.flash(true); sfx.alarm(); }
@@ -525,15 +527,17 @@ async function runTraffic(auto = false) {
     await sleep(i * 260);
     const r = res.results.find((x) => x.id === t.id);
     for (const seg of r.trace || []) {
+      if (gone()) return;
       describe(seg, t);
       floods(seg);
       sfx.packet();
       await scene.sendPacket(S.net, seg.hops, seg.kind);
     }
-    if (!r.ok && r.fail && r.fail.where && !r.fail.leak) scene.burst(r.fail.where);
+    if (!gone() && !r.ok && r.fail && r.fail.where && !r.fail.leak) scene.burst(r.fail.where);
   }));
   scene.flash(false);
   busy = false; $('bRun').disabled = false;
+  if (gone()) return;
   const failed = res.results.filter((r) => !r.ok);
   renderTickets(); renderEvents(); levelTags(); renderRight();
   if (failed.length) {
@@ -1037,6 +1041,99 @@ function setBooth(on) { booth = on; store.booth = on; document.documentElement.d
 function toggleMusic() { musicOn = !musicOn; if (booth) store.boothMusic = musicOn; else store.music = musicOn; save(); setAudio({ music: musicOn }); if (musicOn && S && S.level) music.start(S.level.hour); hud(); say(`Music ${musicOn ? 'on' : 'off'}`); }
 function toggleSfx() { sfxOn = !sfxOn; store.sfx = sfxOn; save(); setAudio({ sfx: sfxOn }); hud(); sfx.click(); say(`Sound effects ${sfxOn ? 'on' : 'off'}`); }
 
+// ================= attract mode: the game plays itself =================
+// After 20 s on the title with no input, a demo plays the first two Harbor levels the way a good player would:
+// it picks each building, runs the right cable through the real controls, runs traffic and answers the case
+// review, then goes back to the title. Any key, click, tap or gamepad button ends it at once, and that press
+// does nothing else. While it runs nothing is saved (store.js) and it makes no sound.
+// ?demo=1 starts it straight away and loops it (2 s of title between runs), for recording; &label=0 hides the label.
+// After a real input with ?demo=1, looping resumes after the normal 20 s idle.
+// With reduced motion or Pause motion on, it never starts by itself; ?demo=1 still works.
+const DEMO_IDLE = 20000, DEMO_STOP = { demoStopped: true };
+const demoLoop = params.get('demo') === '1', demoLabel = params.get('label') !== '0';
+let demo = null, demoTouched = false, demoSwallow = 0;
+function demoCanStart(now) {
+  if (demo || S || cardKind !== 'title' || $('screen').hidden || document.hidden || staffOpen || now - cardSince < 2000) return false;
+  if (demoLoop) return !demoTouched || now - lastInput > DEMO_IDLE;
+  return !motionPaused && !reduce && now - lastInput > DEMO_IDLE;
+}
+async function startDemo() {
+  const id = {};
+  demo = { id, snap: JSON.stringify(store), audio: audioState() };
+  setDemoActive(true); setAudio({ sfx: false, music: false });
+  document.documentElement.dataset.demo = 'on'; $('demoTag').hidden = !demoLabel;
+  try { await demoScript(id); } catch (e) { if (e !== DEMO_STOP) console.error(e); } finally { if (demo && demo.id === id) endDemo(); }
+}
+function endDemo() {
+  const d = demo; if (!d) return;
+  demo = null;
+  // put back anything the run changed in memory (it wrote nothing to storage)
+  for (const k of Object.keys(store)) delete store[k];
+  Object.assign(store, JSON.parse(d.snap));
+  setDemoActive(false); setAudio(d.audio);
+  delete document.documentElement.dataset.demo; $('demoTag').hidden = true;
+  lastInput = performance.now();
+  title();
+}
+// one step of the script: wait, then stop if the demo was ended meanwhile
+const demoWait = async (id, ms) => { await new Promise((r) => setTimeout(r, ms)); if (!demo || demo.id !== id) throw DEMO_STOP; };
+async function demoUntil(id, ok, ms) { for (let t = 0; t < ms; t += 100) { if (ok()) return; await demoWait(id, 100); } throw DEMO_STOP; }
+// press a control the way a player would: it lights up, then it's clicked
+async function demoPress(id, el, ms = 500) {
+  if (!el) throw DEMO_STOP;
+  el.classList.add('demo-press'); el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest' });
+  await demoWait(id, ms); el.classList.remove('demo-press'); el.click();
+}
+const demoCardBtn = (re) => [...$('card').querySelectorAll('button')].find((b) => re.test(b.textContent));
+const demoInspectBtn = (sel, re) => [...$('inspect').querySelectorAll(sel)].find((b) => re.test(b.textContent));
+async function demoCable(id, from, to, medium) {
+  const toAll = demoInspectBtn('button.link', /All devices/); if (toAll) { await demoPress(id, toAll, 350); await demoWait(id, 250); }
+  await demoPress(id, demoInspectBtn('button.dev', new RegExp(`^${S.net.nodes[from].name}$`)));
+  await demoWait(id, 600);
+  const sel = $('inspect').querySelector('select[aria-label^="Connect"]'); if (!sel) throw DEMO_STOP;
+  sel.classList.add('demo-press'); sel.focus({ preventScroll: true }); await demoWait(id, 500);
+  sel.value = to; sel.dispatchEvent(new Event('change')); sel.classList.remove('demo-press');
+  await demoWait(id, 500);
+  await demoPress(id, demoInspectBtn('.media button', medium));
+  await demoWait(id, 600);
+}
+async function demoReview(id) {
+  await demoWait(id, 2200); await demoPress(id, demoCardBtn(/Case review/));
+  const q = REVIEW[S.level.review[0]], right = q.options[q.answer];
+  await demoWait(id, 1800); await demoPress(id, [...$('card').querySelectorAll('.answer')].find((b) => b.textContent.endsWith(right)), 700);
+  await demoWait(id, 2200);
+}
+async function demoScript(id) {
+  newRun('demo'); S.queue = []; S.list = ['1-1', '1-2'];
+  hourIntro(1, () => startLevel(0));
+  await demoWait(id, 2400); await demoPress(id, demoCardBtn(/^Go$/));
+  await demoWait(id, 1000);
+  // 1-1: copper from the Customs gate and the Pier office to the Harbor switch
+  await demoCable(id, 'customs', 'SW', /Copper/); await demoCable(id, 'pier', 'SW', /Copper/);
+  await demoPress(id, $('bRun')); await demoUntil(id, () => !busy && cardKind === 'levelEnd', 20000);
+  await demoReview(id);
+  await demoPress(id, demoCardBtn(/^Next$/)); await demoUntil(id, () => S.level && S.level.id === '1-2' && $('screen').hidden, 3000);
+  await demoWait(id, 1000);
+  // 1-2: the crane room is past copper's 100 m, so fiber; the warehouse is close, so cheap copper
+  await demoCable(id, 'crane', 'SW', /Fiber/); await demoCable(id, 'ware', 'SW', /Copper/);
+  await demoPress(id, $('bRun')); await demoUntil(id, () => !busy && cardKind === 'levelEnd', 20000);
+  await demoReview(id);
+}
+// The input that ends a demo is swallowed, and so is the rest of that press, so it never starts a game or
+// presses a button on the title: a key until it is released (its repeats too), a click or tap for a second
+// (its mouseup, touchend and click).
+let demoKey = null;
+function demoInput(e) {
+  if (!e.isTrusted) return;
+  const key = e.type === 'keydown' || e.type === 'keyup', down = ['keydown', 'pointerdown', 'mousedown', 'touchstart', 'wheel'].includes(e.type);
+  const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (demo && down) { stop(); demoTouched = true; if (key) demoKey = e.code; else demoSwallow = performance.now() + 1000; endDemo(); return; }
+  if (key && demoKey) { if (e.code === demoKey) { stop(); if (e.type === 'keyup') demoKey = null; return; } }
+  else if (!key && demoSwallow > performance.now()) { stop(); if (e.type === 'click') demoSwallow = 0; return; }
+  if (down) demoTouched = true;
+}
+for (const ev of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'contextmenu', 'wheel']) addEventListener(ev, demoInput, { capture: true, passive: false });
+
 // ================= inputs =================
 $('bMenu').onclick = () => { sfx.click(); if (S && S.level && $('screen').hidden) menu(); else escape(); };
 $('bTheme').onclick = () => setTheme(theme === 'dark' ? 'light' : 'dark');
@@ -1072,7 +1169,7 @@ let lastInput = performance.now();
 const poke = () => { lastInput = performance.now(); if (!$('idle').hidden) $('idle').hidden = true; };
 for (const ev of ['keydown', 'pointerdown', 'wheel']) addEventListener(ev, poke, { capture: true, passive: true });
 function boothTick(now) {
-  if (!booth) return;
+  if (!booth || demo) return;
   if (cardKind === 'title' && !S) { if (now - cardSince > 12000) { if ($('card').querySelector('table, .board') || ($('cardTitle') && $('cardTitle').textContent === 'Tonight’s best engineers')) boothTitle(); else boothBoardCard(); } return; }
   if (cardKind === 'staff' || cardKind === 'pin') return;
   const idle = (now - lastInput) / 1000;
@@ -1084,6 +1181,7 @@ function pollPad() {
   let pads = []; try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch {}
   const p = pads && [...pads].find(Boolean); if (!p) return;
   const now = { l: p.buttons[14]?.pressed || p.axes[0] < -0.6, r: p.buttons[15]?.pressed || p.axes[0] > 0.6, d: p.buttons[13]?.pressed || p.axes[1] > 0.6, u: p.buttons[12]?.pressed || p.axes[1] < -0.6, a: p.buttons[0]?.pressed, y: p.buttons[3]?.pressed, start: p.buttons[9]?.pressed };
+  if (demo) { const fresh = Object.keys(now).some((k) => now[k] && !padPrev[k]); padPrev = now; if (fresh) { demoTouched = true; endDemo(); } return; }
   const move = (dir) => { const root = $('screen').hidden ? document.body : $('card'); const f = [...root.querySelectorAll('button:not([disabled]), select, input')].filter((x) => x.offsetParent !== null); if (!f.length) return; const i = f.indexOf(document.activeElement); f[(i + dir + f.length) % f.length].focus(); };
   if ((now.d || now.r) && !(padPrev.d || padPrev.r)) move(1);
   if ((now.u || now.l) && !(padPrev.u || padPrev.l)) move(-1);
@@ -1093,9 +1191,10 @@ function pollPad() {
   if (Object.values(now).some(Boolean)) poke();
   padPrev = now;
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden && S && S.level && $('screen').hidden && !booth) menu(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && demo) return endDemo(); if (document.hidden && S && S.level && $('screen').hidden && !booth) menu(); });
 function tick(now) {
   boothTick(now); pollPad();
+  if (demoCanStart(now)) startDemo();
   if (S && S.kind === 'shift' && S.shiftEnds && $('screen').hidden) {
     const left = Math.max(0, Math.ceil((S.shiftEnds - now) / 1000)); $('hPlace').textContent = `Incident ${S.list.length} · ${left} s`;
     if (left <= 0) { S.shiftEnds = null; endScreen('done'); }
@@ -1129,5 +1228,5 @@ window.GK = {
   act: (a) => { const ok = act(a); if (ok) renderRight(); return ok; }, run: () => runTraffic(), startLevel: (id) => { if (!S) newRun('practice'); S.list = [id]; startLevel(0); },
   setPlay: (p) => { Object.assign(S.play, p); renderRight(); }, setOs: (o) => { Object.assign(S.os, o); renderRight(); }, setFw: (f) => { Object.assign(S.fw, f); renderRight(); }, setEda: (e) => { Object.assign(S.eda, e); renderRight(); },
   card: () => cardKind, busy: () => busy, gl: ok3d, QR, qrSvg, FACTS, NEXT,
-  idle: (secs) => { lastInput = performance.now() - secs * 1000; }, setBooth, end: (how) => endScreen(how), title: () => title(), newRun: (k) => newRun(k),
+  idle: (secs) => { lastInput = performance.now() - secs * 1000; }, demo: () => !!demo, setBooth, end: (how) => endScreen(how), title: () => title(), newRun: (k) => newRun(k),
 };

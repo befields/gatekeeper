@@ -173,7 +173,7 @@ export function cityTagPos(id) { if (!R) return null; const d = R.city.districts
 // ---------------- a level's close-up ----------------
 function clearView() {
   if (R.view) { R.scene.remove(R.view.group); R.view.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
-  R.view = null; R.packets.forEach((p) => R.scene.remove(p.m)); R.packets = []; R.anims = [];
+  R.view = null; R.packets.forEach((p) => { R.scene.remove(p.m); p.resolve(); }); R.packets = []; R.anims = [];
   R.city.group.visible = false;
   setTags([]);
 }

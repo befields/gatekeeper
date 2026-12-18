@@ -17,6 +17,17 @@ Three levels make an hour. In hours 1 to 6 the third level has a **twist**: once
 
 **Controls:** Tab moves between controls, Enter or Space presses, R runs traffic, Esc opens the pause menu (with How to play and the Field guide). Drag the city to turn it, pinch or scroll to zoom. L switches light and dark, M pauses motion, O turns sound effects off and Shift+O the music. A gamepad works too: the d-pad moves, A presses, Y runs traffic, Start opens the menu.
 
+## Attract mode
+
+Leave the title screen alone for 20 seconds and the game plays itself, like an arcade cabinet: it opens the Harbor, cables the Customs gate and the Pier office, runs traffic, answers the case review, then does the next level (fiber for the far crane room, copper for the close warehouse). It plays through the game's real controls and takes about 40 seconds, then goes back to the title, and the 20 seconds start again. A **DEMO · press any key** label shows while it runs.
+
+- **Any key, click, tap or gamepad button** ends it at once and goes back to the title. That press does nothing else: it doesn't start a game or press a button on the title.
+- **Nothing is saved** while it runs (no score, progress, review answers or settings), and it makes **no sound**.
+- **Pause motion or reduced motion** (`prefers-reduced-motion`): it never starts by itself.
+- **`?demo=1`** at the end of the address starts it right away and loops it: two seconds of the title, then the demo, again and again. It's for recording the game or showing it on a screen, and it works with reduced motion too. Add **`&label=0`** to hide the label. After someone presses a key, the loop waits for the normal 20 seconds of quiet before it plays again.
+
+It works in booth mode too: the demo plays from the attract screen and goes back to it.
+
 ## Leaderboard
 
 Scores are saved on the device (the best 100, in the browser's local storage; the board shows the top 20), each with a name or nickname. **Export scores** saves them as JSON. Nothing is sent anywhere.

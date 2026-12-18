@@ -148,6 +148,11 @@ table.board tr.me{background:rgba(95,230,255,.14);font-weight:700}
 .card input[type=text]{width:100%;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 12px;font-size:20px}
 #idle{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}
 #idle[hidden]{display:none}#idle>div{background:var(--panel);padding:24px;border-radius:16px;text-align:center;font-size:20px;display:flex;flex-direction:column;gap:8px}
+/* attract mode: the label while the game plays itself, and the control it is about to press */
+#demoTag{position:fixed;left:50%;top:68px;transform:translateX(-50%);z-index:30;pointer-events:none;display:flex;gap:10px;align-items:center;white-space:nowrap;font-family:"Red Hat Display","Red Hat Text",system-ui,sans-serif;font-size:15px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text);background:var(--panel);border:2px solid var(--cyan);border-radius:999px;padding:6px 18px;box-shadow:var(--shadow);animation:demoPulse 2.4s ease-in-out infinite}
+#demoTag b{color:var(--cyan)}#demoTag[hidden]{display:none}
+@keyframes demoPulse{50%{border-color:var(--line)}}
+.demo-press{outline:3px solid var(--gold)!important;outline-offset:2px}
 .attract{text-align:center}.attract .btns{justify-content:center}
 blockquote{margin:10px 0}
 /* narrow screens: the city on top, the panels below */
@@ -203,6 +208,7 @@ blockquote{margin:10px 0}
     <section id="right" class="panel" aria-label="Devices and settings"><div id="inspect"></div></section>
   </div>
 </div>
+<div id="demoTag" hidden role="status"><b>Demo</b><span aria-hidden="true">·</span><span>press any key</span></div>
 <div id="idle" hidden role="alertdialog" aria-live="assertive"><div><b>Still there?</b><span id="idleTxt">Going back to the start in 10</span><span>Tap or press any key to keep playing</span></div></div>
 <div id="screen" hidden role="dialog" aria-modal="true" aria-labelledby="cardTitle"><div class="card" id="card"></div></div>
 <script>/*@GAME@*/</script>
