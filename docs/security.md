@@ -83,3 +83,14 @@ The game was rewritten as a 3D networking game. Everything above about the conta
 | Links | The doc links open with `target="_blank" rel="noopener noreferrer"`, and become plain text with a QR code in booth mode. Every link is a fixed string in `src/facts.js`. |
 | Accessibility and safety | Pause motion (M) and `prefers-reduced-motion` (motion starts paused) stop camera moves, packet animation and the districts' light-up fades. Every device in the 3D view can also be reached from the device list with the keyboard. |
 | Network | Still none. |
+
+## Addendum, 2026-12-17: attract mode
+
+| Area | How it's handled |
+| --- | --- |
+| New inputs | Two URL parameters, read as strict comparisons: `demo` (`1` starts the demo and loops it) and `label` (`0` hides the label). Any other value is ignored. Nothing from the URL is written into the page. |
+| Data at rest | None added. While the demo runs, `save()` in `src/store.js` returns without writing (one `demoActive` flag), and the in-memory settings are put back from a copy taken when the demo started, so a demo can't change scores, progress, the missed-question queue or settings. The `booth` test checks that localStorage, sessionStorage and cookies are byte-identical before and after a demo. |
+| Inputs during a demo | The first trusted key, pointer, touch, wheel or gamepad press ends the demo; it and the rest of that press (keyup, mouseup, click, within one second) are stopped in the capture phase with `preventDefault` and `stopImmediatePropagation`, so it can't start a game or press a title button. The demo's own clicks are untrusted `click()` calls on the game's own buttons, so they are never mistaken for a player. |
+| Robustness | Leaving a level while packets are in flight (the demo ending, or a restart) now resolves the packets the scene drops and ends that run quietly, instead of leaving the Run button busy. |
+| Accessibility and safety | The demo never starts by itself with Pause motion or `prefers-reduced-motion`; the label is a `role="status"` region with AA contrast in both themes; the demo is muted. |
+| Network | Still none. |

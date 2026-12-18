@@ -56,7 +56,7 @@ Every fact has its source in the in-game **Field guide** and in [`docs/facts.md`
 | Light or dark, Pause motion | L, M | Buttons, top right | |
 | Sound effects, music | O, Shift+O | Buttons, top right | |
 
-**The goal:** get every traffic ticket through, read the why card when a run fails, and pass the case review. Three levels make an hour, eight hours make the night, and too many failed runs hand the city to Static. **Modes:** *Apprentice* picks values from lists, *Engineer* has you type them, and **Night Shift** is a 120-second rush of broken networks. Stars, twists, the finale and booth mode: [`docs/playing.md`](docs/playing.md).
+**The goal:** get every traffic ticket through, read the why card when a run fails, and pass the case review. Three levels make an hour, eight hours make the night, and too many failed runs hand the city to Static. **Modes:** *Apprentice* picks values from lists, *Engineer* has you type them, and **Night Shift** is a 120-second rush of broken networks. **Attract mode:** leave the title alone for 20 seconds and the game plays its first two levels by itself; any key, click, tap or gamepad button takes you back to the title. `?demo=1` starts it at once and loops it, and `&label=0` hides its DEMO label. Stars, twists, the finale, attract mode and booth mode: [`docs/playing.md`](docs/playing.md).
 
 ## Screenshots
 
